@@ -14,10 +14,22 @@ function savePresets() {
   localStorage.setItem(PRESETS_KEY, JSON.stringify(presets));
 }
 
-// Runs inside the Udemy tab ONLY after you click a speed in the popup
+// Runs inside the active Udemy tab on click
 function setPageSpeed(targetSpeed) {
-  const getVideo = () =>
-    document.querySelector('video[id^="lecture-"]') || document.querySelector('video');
+  const getActiveVideos = () => {
+    const lectureVideos = Array.from(document.querySelectorAll('video[id^="lecture-"]'));
+    if (lectureVideos.length > 0) return lectureVideos;
+    return Array.from(document.querySelectorAll('video')).filter((v) => v.readyState > 0 || v.offsetWidth > 0);
+  };
+
+  const applyToAll = (speed) => {
+    const rate = speed === null ? 1.0 : speed;
+    const videos = getActiveVideos();
+    videos.forEach((v) => {
+      v.playbackRate = rate;
+    });
+    return videos[0] ? videos[0].playbackRate : rate;
+  };
 
   window.__udemyTurboSpeed = targetSpeed;
 
@@ -43,17 +55,25 @@ function setPageSpeed(targetSpeed) {
     });
   }
 
-  const video = getVideo();
-  if (!video) return 1.0;
+  // Apply immediately + outlast Udemy's synchronous ratechange reset on click 1
+  const applied = applyToAll(targetSpeed);
+  [80, 250].forEach((delay) => {
+    setTimeout(() => {
+      if (window.__udemyTurboSpeed === targetSpeed) {
+        applyToAll(targetSpeed);
+      }
+    }, delay);
+  });
 
-  video.playbackRate = targetSpeed === null ? 1.0 : targetSpeed;
-  return video.playbackRate;
+  return applied;
 }
 
 function getPageSpeed() {
   const video =
-    document.querySelector('video[id^="lecture-"]') || document.querySelector('video');
-  return video ? video.playbackRate : 1.0;
+    document.querySelector('video[id^="lecture-"]') ||
+    Array.from(document.querySelectorAll('video')).find((v) => v.readyState > 0 || v.offsetWidth > 0);
+  const rate = video ? Number(video.playbackRate) : 1.0;
+  return Number.isFinite(rate) && rate >= 0.25 && rate <= 4.0 ? rate : 1.0;
 }
 
 async function runInUdemyTab(func, args = []) {
@@ -85,15 +105,17 @@ function render() {
     const chip = document.createElement('div');
     chip.className = 'chip' + (Math.abs(speed - currentSpeed) < 0.01 ? ' active' : '');
 
-    const label = document.createElement('span');
-    label.textContent = `${speed}x`;
-    label.addEventListener('click', async () => {
+    // Whole pill is now clickable, not just the inner text
+    chip.addEventListener('click', async () => {
       const updated = await runInUdemyTab(setPageSpeed, [speed]);
       if (updated !== null) {
         currentSpeed = updated;
         render();
       }
     });
+
+    const label = document.createElement('span');
+    label.textContent = `${speed}x`;
 
     const remove = document.createElement('span');
     remove.className = 'remove';

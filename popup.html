@@ -1,230 +1,36 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8" />
+<!-- Add inside <style> -->
   <style>
-    :root {
-      --bg-canvas: #0e0f13;
-      --bg-surface: #181a20;
-      --bg-hover: #22252e;
-      --border-subtle: rgba(255, 255, 255, 0.08);
-      --accent: #a78bfa;
-      --accent-strong: #8b5cf6;
-      --accent-tint: rgba(167, 139, 250, 0.14);
-      --text-primary: #f4f4f6;
-      --text-muted: #9ca3af;
-      --danger: #f87171;
-    }
-
-    * {
-      box-sizing: border-box;
-    }
-
-    body {
-      width: 276px;
-      margin: 0;
-      padding: 16px;
-      background: var(--bg-canvas);
-      color: var(--text-primary);
-      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
-      font-size: 13px;
-      -webkit-font-smoothing: antialiased;
-    }
-
-    .header {
+    .brand {
       display: flex;
-      justify-content: space-between;
       align-items: center;
-      margin-bottom: 14px;
-      padding-bottom: 12px;
-      border-bottom: 1px solid var(--border-subtle);
+      gap: 10px;
     }
-
-    .title-group {
+    .brand-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      background: linear-gradient(180deg, #1c1f2a 0%, #0b0c10 100%);
+      border: 1px solid rgba(167, 139, 250, 0.25);
       display: flex;
-      flex-direction: column;
-      gap: 2px;
-    }
-
-    .title {
-      font-weight: 600;
-      font-size: 13.5px;
-      letter-spacing: -0.01em;
-      color: var(--text-primary);
-    }
-
-    .subtitle {
-      font-size: 11px;
-      color: var(--text-muted);
-    }
-
-    .status {
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-variant-numeric: tabular-nums;
-      background: var(--accent-tint);
-      color: var(--accent);
-      border: 1px solid rgba(167, 139, 250, 0.28);
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-weight: 600;
-      font-size: 13px;
-    }
-
-    .section-label {
-      font-size: 11px;
-      font-weight: 500;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      color: var(--text-muted);
-      margin-bottom: 8px;
-    }
-
-    .presets {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      margin-bottom: 14px;
-    }
-
-    .chip {
-      display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 6px 10px;
-      border-radius: 7px;
-      background: var(--bg-surface);
-      border: 1px solid var(--border-subtle);
-      color: var(--text-primary);
-      cursor: pointer;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-variant-numeric: tabular-nums;
-      font-size: 12.5px;
-      transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
-    }
-
-    .chip:hover {
-      background: var(--bg-hover);
-      border-color: rgba(255, 255, 255, 0.16);
-    }
-
-    .chip:active {
-      transform: scale(0.97);
-    }
-
-    .chip.active {
-      background: var(--accent-tint);
-      border-color: var(--accent);
-      color: var(--accent);
-      font-weight: 600;
-    }
-
-    .chip .remove {
-      color: var(--text-muted);
-      font-size: 14px;
-      line-height: 1;
-      padding-left: 2px;
-      transition: color 0.15s ease;
-    }
-
-    .chip .remove:hover {
-      color: var(--danger);
-    }
-
-    form {
-      display: flex;
-      gap: 6px;
-      margin-bottom: 10px;
-    }
-
-    input {
-      flex: 1;
-      min-width: 0;
-      padding: 7px 10px;
-      border-radius: 7px;
-      border: 1px solid var(--border-subtle);
-      background: var(--bg-surface);
-      color: var(--text-primary);
-      font-size: 12.5px;
-      outline: none;
-      transition: border-color 0.15s ease;
-    }
-
-    input::placeholder {
-      color: #6b7280;
-    }
-
-    input:focus {
-      border-color: var(--accent);
-    }
-
-    button {
-      padding: 7px 12px;
-      border-radius: 7px;
-      border: none;
-      cursor: pointer;
-      font-weight: 600;
-      font-size: 12.5px;
-      transition: background 0.15s ease, transform 0.1s ease;
-    }
-
-    button:active {
-      transform: scale(0.98);
-    }
-
-    .add-btn {
-      background: var(--accent-strong);
-      color: #ffffff;
-    }
-
-    .add-btn:hover {
-      background: #7c3aed;
-    }
-
-    .reset-btn {
-      width: 100%;
-      background: var(--bg-surface);
-      border: 1px solid var(--border-subtle);
-      color: var(--text-muted);
-      font-weight: 500;
-    }
-
-    .reset-btn:hover {
-      background: var(--bg-hover);
-      color: var(--text-primary);
-    }
-
-    .error {
-      color: var(--danger);
-      background: rgba(248, 113, 113, 0.1);
-      border: 1px solid rgba(248, 113, 113, 0.25);
-      border-radius: 6px;
-      padding: 6px 8px;
-      font-size: 11.5px;
-      margin-top: 10px;
-      display: none;
+      justify-content: center;
+      box-shadow: 0 2px 8px rgba(139, 92, 246, 0.18);
     }
   </style>
-</head>
-<body>
+
+  <!-- Replace .header block in <body> -->
   <div class="header">
-    <div class="title-group">
-      <span class="title">Udemy Turbo</span>
-      <span class="subtitle">Playback Controller</span>
+    <div class="brand">
+      <div class="brand-icon">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+          <path d="M5 6L13 12L5 18V6Z" fill="#a78bfa" fill-opacity="0.55" />
+          <path d="M11 6L19 12L11 18V6Z" fill="#ddd6fe" />
+        </svg>
+      </div>
+      <div class="title-group">
+        <span class="title">Udemy Turbo</span>
+        <span class="subtitle">Playback Controller</span>
+      </div>
     </div>
     <span class="status" id="currentSpeed">1.00x</span>
   </div>
-
-  <div class="section-label">Saved Speeds</div>
-  <div class="presets" id="presets"></div>
-
-  <form id="addForm">
-    <input type="number" id="speedInput" step="0.05" min="0.25" max="4" placeholder="Custom (e.g. 2.35)" required />
-    <button type="submit" class="add-btn">+ Add</button>
-  </form>
-
-  <button type="button" class="reset-btn" id="resetBtn">Reset to 1.00x</button>
-  <div class="error" id="errorMsg">Switch to an active Udemy lecture tab first.</div>
-
-  <script src="popup.js"></script>
-</body>
-</html>

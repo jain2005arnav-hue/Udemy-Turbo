@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Udemy Turbo Speed",
+  "version": "3.0",
+  "description": "On-demand playback speed controller for Udemy.",
+  "permissions": ["activeTab", "scripting"],
+  "host_permissions": ["*://*.udemy.com/*"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "Udemy Turbo Speed",
+    "default_popup": "popup.html"
+  }
+}

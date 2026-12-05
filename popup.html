@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <style>
+    body {
+      width: 260px;
+      margin: 0;
+      padding: 14px;
+      background: #121218;
+      color: #f1f5f9;
+      font-family: system-ui, -apple-system, sans-serif;
+      font-size: 13px;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .title {
+      font-weight: 700;
+      color: #00f0ff;
+      font-size: 14px;
+    }
+    .status {
+      font-family: monospace;
+      background: rgba(0, 240, 255, 0.12);
+      color: #00f0ff;
+      padding: 3px 8px;
+      border-radius: 5px;
+      font-weight: bold;
+    }
+    .presets {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 9px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid transparent;
+      cursor: pointer;
+      font-family: monospace;
+    }
+    .chip.active {
+      background: rgba(0, 240, 255, 0.18);
+      border-color: #00f0ff;
+      color: #00f0ff;
+    }
+    .chip .remove {
+      opacity: 0.6;
+      font-weight: bold;
+    }
+    .chip .remove:hover {
+      opacity: 1;
+      color: #ff6b6b;
+    }
+    form {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+    input {
+      flex: 1;
+      min-width: 0;
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      background: #0b0c10;
+      color: #fff;
+      outline: none;
+    }
+    button {
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: none;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    .add-btn {
+      background: #00f0ff;
+      color: #09090b;
+    }
+    .reset-btn {
+      width: 100%;
+      background: rgba(255, 255, 255, 0.1);
+      color: #e2e8f0;
+    }
+    .reset-btn:hover {
+      background: rgba(255, 255, 255, 0.18);
+    }
+    .error {
+      color: #fca5a5;
+      font-size: 12px;
+      margin-top: 8px;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <span class="title">Udemy Speed</span>
+    <span class="status" id="currentSpeed">1.00x</span>
+  </div>
+
+  <div class="presets" id="presets"></div>
+
+  <form id="addForm">
+    <input type="number" id="speedInput" step="0.05" min="0.25" max="4" placeholder="Custom (e.g. 2.35)" required />
+    <button type="submit" class="add-btn">+ Add</button>
+  </form>
+
+  <button type="button" class="reset-btn" id="resetBtn">Reset to Normal (1.0x)</button>
+  <div class="error" id="errorMsg">Switch to an active Udemy lecture tab first.</div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

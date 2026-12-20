@@ -104,23 +104,40 @@ function applyCaptionStyle(opts) {
   document.getElementById(styleId)?.remove();
   if (!opts) return;
 
+  const isTransparent = opts.bg === 'shadow' || opts.bg === 'none';
+
   const bgCss =
-    opts.bg === 'shadow'
-      ? 'background: transparent !important; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95), 0 0 2px rgba(0, 0, 0, 1) !important;'
+    opts.bg === 'none'
+      ? 'background: transparent !important; background-color: transparent !important; box-shadow: none !important; text-shadow: none !important;'
+      : opts.bg === 'shadow'
+      ? 'background: transparent !important; background-color: transparent !important; box-shadow: none !important; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95), 0 0 3px rgba(0, 0, 0, 1) !important;'
       : opts.bg === 'solid'
       ? 'background: rgba(10, 11, 15, 0.92) !important; text-shadow: none !important;'
       : 'background: rgba(14, 15, 19, 0.62) !important; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85) !important;';
 
+  const wrapperReset = isTransparent
+    ? `
+      [class*="captions-display--captions-container"],
+      [class*="captions-display--captions-cue-text"],
+      [data-purpose="captions-cue-text"] > * {
+        background: transparent !important;
+        background-color: transparent !important;
+        box-shadow: none !important;
+      }
+    `
+    : '';
+
   const style = document.createElement('style');
   style.id = styleId;
   style.textContent = `
+    ${wrapperReset}
     [data-purpose="captions-cue-text"],
     [data-purpose="captions-cue"] {
       font-size: ${opts.size}px !important;
       color: ${opts.color} !important;
       font-weight: ${opts.bold ? 700 : 400} !important;
       border-radius: 6px !important;
-      padding: 2px 10px !important;
+      padding: ${isTransparent ? '0' : '2px 10px'} !important;
       ${bgCss}
     }
     [data-purpose="captions-cue-text"] {

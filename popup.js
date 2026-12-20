@@ -138,6 +138,9 @@ const vfReset = document.getElementById('vfReset');
 const vfPresetButtons = Array.from(document.querySelectorAll('[data-vf-preset]'));
 const themePickerButtons = Array.from(document.querySelectorAll('[data-theme-choice]'));
 
+const shortcutHintEl = document.getElementById('shortcutHint');
+const bannersEl = document.querySelector('.banners');
+const colorSchemeMeta = document.querySelector('meta[name="color-scheme"]');
 const statusMsg = document.getElementById('statusMsg');
 const errorMsg = document.getElementById('errorMsg');
 
@@ -222,13 +225,20 @@ function updateRangeProgress(input) {
   input.style.setProperty('--progress', `${Math.min(100, Math.max(0, pct))}%`);
 }
 
+function syncBannersVisibility() {
+  if (!bannersEl) return;
+  bannersEl.classList.toggle('has-visible', !errorMsg.hidden || !statusMsg.hidden);
+}
+
 function showError(text) {
   errorMsg.textContent = text;
   errorMsg.hidden = false;
+  syncBannersVisibility();
 }
 
 function clearError() {
   errorMsg.hidden = true;
+  syncBannersVisibility();
 }
 
 function showStatus(text, autoHideMs = 0) {
@@ -238,10 +248,12 @@ function showStatus(text, autoHideMs = 0) {
   }
   statusMsg.textContent = text;
   statusMsg.hidden = false;
+  syncBannersVisibility();
   if (autoHideMs > 0) {
     statusHideTimer = setTimeout(() => {
       statusMsg.hidden = true;
       statusHideTimer = null;
+      syncBannersVisibility();
     }, autoHideMs);
   }
 }
@@ -252,6 +264,7 @@ function clearStatus() {
     statusHideTimer = null;
   }
   statusMsg.hidden = true;
+  syncBannersVisibility();
 }
 
 function safeJsonParse(raw) {
@@ -395,6 +408,7 @@ async function sendToUdemyTab(msg) {
 
 function renderTheme() {
   rootEl.dataset.theme = state.theme;
+  colorSchemeMeta?.setAttribute('content', state.theme === 'light' ? 'light' : 'dark');
 
   themeIconDark.hidden = state.theme !== 'dark';
   themeIconLight.hidden = state.theme !== 'light';
@@ -1075,9 +1089,94 @@ document.addEventListener('visibilitychange', () => {
    Initialization
    ========================================================================== */
 
+const SHORTCUT_ORDER = [
+  { name: 'speed-down', label: 'slower' },
+  { name: 'speed-up', label: 'faster' },
+  { name: 'speed-reset', label: 'reset' },
+  { name: 'toggle-pip', label: 'PiP' },
+  { name: 'toggle-video-contrast', label: 'contrast' }
+];
+
+const SHORTCUT_KEY_DISPLAY = {
+  Comma: ',',
+  Period: '.',
+  ArrowLeft: '←',
+  ArrowRight: '→',
+  ArrowUp: '↑',
+  ArrowDown: '↓',
+  Space: 'Space'
+};
+
+function formatShortcutParts(shortcut) {
+  const trimmed = shortcut.trim();
+  if (!trimmed.includes('+')) return [trimmed];
+  const hasTrailingPlus = trimmed.endsWith('++') || trimmed.endsWith('+');
+  const parts = trimmed
+    .split('+')
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .map((part) => SHORTCUT_KEY_DISPLAY[part] || part);
+  if (hasTrailingPlus) parts.push('+');
+  return parts;
+}
+
+function renderShortcuts(commands) {
+  if (!shortcutHintEl) return;
+  if (!Array.isArray(commands)) {
+    shortcutHintEl.textContent = 'Shortcuts customizable in extension settings';
+    return;
+  }
+
+  const byName = new Map();
+  commands.forEach((cmd) => {
+    if (cmd && typeof cmd.name === 'string' && typeof cmd.shortcut === 'string' && cmd.shortcut.trim()) {
+      byName.set(cmd.name, cmd.shortcut.trim());
+    }
+  });
+
+  const bound = SHORTCUT_ORDER
+    .filter((entry) => byName.has(entry.name))
+    .map((entry) => ({ ...entry, shortcut: byName.get(entry.name) }));
+
+  shortcutHintEl.replaceChildren();
+  if (bound.length === 0) {
+    shortcutHintEl.textContent = 'No shortcuts bound — set in extension shortcuts';
+    return;
+  }
+
+  bound.forEach((entry) => {
+    const item = document.createElement('span');
+    item.className = 'shortcut-item';
+
+    const parts = formatShortcutParts(entry.shortcut);
+    parts.forEach((keyText, idx) => {
+      if (idx > 0) {
+        item.appendChild(document.createTextNode('+'));
+      }
+      const kbd = document.createElement('kbd');
+      kbd.textContent = keyText;
+      item.appendChild(kbd);
+    });
+
+    const label = document.createElement('span');
+    label.className = 'shortcut-label';
+    label.textContent = entry.label;
+    item.appendChild(label);
+
+    shortcutHintEl.appendChild(item);
+  });
+}
+
 (async function init() {
   await loadAndMigrateStorage();
   renderAll();
+
+  try {
+    const commands = await chrome.commands?.getAll?.();
+    renderShortcuts(commands);
+  } catch {
+    renderShortcuts(null);
+  }
 
   const res = await sendToUdemyTab({ type: 'GET_STATE' });
   if (res && res.ok) {

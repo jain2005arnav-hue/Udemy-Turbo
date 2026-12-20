@@ -16,6 +16,7 @@ const DEFAULTS = {
 const BADGE_COLOR = '#6d28d9';
 
 function isUdemyUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return false;
   try {
     const parsed = new URL(rawUrl);
     if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
@@ -30,6 +31,11 @@ async function setBadge(tabId, speed) {
   if (typeof tabId !== 'number') return;
   try {
     await chrome.action.setBadgeBackgroundColor({ tabId, color: BADGE_COLOR });
+    try {
+      await chrome.action.setBadgeTextColor?.({ tabId, color: '#ffffff' });
+    } catch {
+      // Unsupported on older Chromium builds (< 110)
+    }
     const text = speed == null || speed === 1 ? '' : String(speed);
     await chrome.action.setBadgeText({ tabId, text });
   } catch {

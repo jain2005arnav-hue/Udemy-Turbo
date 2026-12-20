@@ -57,6 +57,7 @@
   let loop = { a: null, b: null };
   let lastUrl = location.href;
   let observedVideo = null;
+  let pipActive = Boolean(document.pictureInPictureElement);
   let syncScheduled = false;
   let osdFadeTimer = null;
   let osdRemoveTimer = null;
@@ -252,8 +253,6 @@
       'video[id^="lecture-"],',
       'video[data-udemy-turbo-video="true"] {',
       `  filter: ${parts.join(' ')} !important;`,
-      '  will-change: filter !important;',
-      '  transform: translateZ(0) !important;',
       '}',
     ].join('\n');
 
@@ -356,7 +355,10 @@
 
   function showOsd(text) {
     if (!text) return;
-    const host = document.fullscreenElement || document.body;
+    const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+    const host = fsEl && fsEl.tagName !== 'VIDEO'
+      ? fsEl
+      : (document.body || document.documentElement);
     if (!host) return;
 
     if (osdFadeTimer) {
@@ -392,6 +394,10 @@
       fontWeight: '600',
       letterSpacing: '0.02em',
       lineHeight: '1.2',
+      colorScheme: 'dark',
+      textTransform: 'none',
+      whiteSpace: 'nowrap',
+      boxSizing: 'border-box',
       pointerEvents: 'none',
       boxShadow: '0 6px 20px rgba(0, 0, 0, 0.5)',
       opacity: '1',
@@ -420,10 +426,20 @@
     }
   }
 
+  function handleEnterPip() {
+    pipActive = true;
+  }
+
+  function handleLeavePip() {
+    pipActive = false;
+  }
+
   function attachVideo(video) {
     if (observedVideo === video) return;
     if (observedVideo) {
       observedVideo.removeEventListener('timeupdate', handleTimeUpdate);
+      observedVideo.removeEventListener('enterpictureinpicture', handleEnterPip);
+      observedVideo.removeEventListener('leavepictureinpicture', handleLeavePip);
       observedVideo.removeAttribute('data-udemy-turbo-video');
       loop = { a: null, b: null };
     }
@@ -431,10 +447,13 @@
     if (observedVideo) {
       observedVideo.setAttribute('data-udemy-turbo-video', 'true');
       observedVideo.addEventListener('timeupdate', handleTimeUpdate);
+      observedVideo.addEventListener('enterpictureinpicture', handleEnterPip);
+      observedVideo.addEventListener('leavepictureinpicture', handleLeavePip);
       if (desiredSpeed !== null) {
         setVideoRate(observedVideo, desiredSpeed);
       }
     }
+    pipActive = Boolean(document.pictureInPictureElement);
   }
 
   function nodeHasVideo(node) {
@@ -527,13 +546,17 @@
     }
 
     const { primary } = getVideos();
-    if (primary) {
-      attachVideo(primary);
-    }
+    attachVideo(primary);
 
     switch (message.type) {
       case 'GET_STATE': {
-        const pipSupported = Boolean(document.pictureInPictureEnabled);
+        const pipEnabled = Boolean(document.pictureInPictureEnabled);
+        const canExitPip = typeof document.exitPictureInPicture === 'function';
+        const canEnterPip = Boolean(
+          primary && typeof primary.requestPictureInPicture === 'function'
+        );
+        const pipSupported =
+          pipEnabled && (primary ? canEnterPip || canExitPip : canExitPip);
         return {
           ok: true,
           hasVideo: Boolean(primary),
@@ -543,7 +566,7 @@
           duration: primary && Number.isFinite(primary.duration) ? primary.duration : 0,
           paused: primary ? primary.paused : true,
           pipSupported,
-          pipEnabled: pipSupported,
+          pipEnabled,
           pipActive: Boolean(document.pictureInPictureElement),
           loop: { a: loop.a, b: loop.b },
           videoFilter: { ...videoFilter },
@@ -609,37 +632,95 @@
 
       case 'TOGGLE_PIP': {
         const pipEnabled = Boolean(document.pictureInPictureEnabled);
+        const canExitPip = typeof document.exitPictureInPicture === 'function';
+        const canEnterPip = Boolean(
+          primary && typeof primary.requestPictureInPicture === 'function'
+        );
+        const pipSupported = pipEnabled && (primary ? canEnterPip || canExitPip : canExitPip);
+
         if (!primary) {
-          return { ok: true, hasVideo: false, pipEnabled, pipActive: false };
+          return {
+            ok: true,
+            hasVideo: false,
+            pipSupported,
+            pipEnabled,
+            pipActive: Boolean(document.pictureInPictureElement),
+          };
         }
-        if (!pipEnabled) {
+        if (!pipEnabled || (!document.pictureInPictureElement && !canEnterPip)) {
+          const error = 'Picture-in-Picture is disabled or unavailable in this browser.';
+          showOsd('PiP unavailable');
           return {
             ok: false,
             hasVideo: true,
-            pipEnabled: false,
-            pipActive: false,
-            error: 'Picture-in-Picture is disabled in this browser.',
+            pipSupported: false,
+            pipEnabled,
+            pipActive: Boolean(document.pictureInPictureElement),
+            error,
           };
         }
 
         try {
           if (document.pictureInPictureElement) {
+            if (!canExitPip) {
+              return {
+                ok: false,
+                hasVideo: true,
+                pipSupported: false,
+                pipEnabled,
+                pipActive: true,
+                error: 'Unable to exit Picture-in-Picture in this browser.',
+              };
+            }
             await document.exitPictureInPicture();
+            pipActive = false;
             showOsd('PiP Off');
-            return { ok: true, hasVideo: true, pipEnabled: true, pipActive: false };
+            return {
+              ok: true,
+              hasVideo: true,
+              pipSupported: true,
+              pipEnabled: true,
+              pipActive: false,
+            };
+          }
+
+          if (primary.readyState < 1) {
+            showOsd('Load video first');
+            return {
+              ok: false,
+              hasVideo: true,
+              pipSupported: true,
+              pipEnabled: true,
+              pipActive: false,
+              error: 'Wait for video to load or press play before using PiP.',
+            };
           }
 
           primary.disablePictureInPicture = false;
           await primary.requestPictureInPicture();
+          pipActive = true;
           showOsd('PiP On');
-          return { ok: true, hasVideo: true, pipEnabled: true, pipActive: true };
+          return {
+            ok: true,
+            hasVideo: true,
+            pipSupported: true,
+            pipEnabled: true,
+            pipActive: true,
+          };
         } catch (err) {
+          pipActive = Boolean(document.pictureInPictureElement);
+          const error =
+            err?.name === 'NotAllowedError'
+              ? 'Click the video once or use the browser PiP button.'
+              : err?.message || 'Unable to toggle Picture-in-Picture.';
+          showOsd(err?.name === 'NotAllowedError' ? 'Click video for PiP' : 'PiP error');
           return {
             ok: false,
             hasVideo: true,
-            pipEnabled: true,
-            pipActive: Boolean(document.pictureInPictureElement),
-            error: err?.message || 'Unable to toggle Picture-in-Picture.',
+            pipSupported,
+            pipEnabled,
+            pipActive,
+            error,
           };
         }
       }

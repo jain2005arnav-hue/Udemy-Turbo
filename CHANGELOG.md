@@ -2,6 +2,23 @@
 
 All notable changes to **Udemy Turbo Speed** are documented in this file.
 
+## [4.1] - 2026-12-21
+
+### Added
+- **Cross-Browser Compatibility (Chrome, Brave, Opera, Opera GX):** Added `minimum_chrome_version: "102"` and `homepage_url` in `manifest.json`, plus a **Supported Browsers** table and **Browser Tips & Troubleshooting** section in `README.md` (covering Brave Widevine DRM, Opera/GX RGX & Video Popout behavior, and the Windows `Ctrl+Shift+0` hotkey conflict).
+- **Dynamic Shortcut Display:** Popup reflects customized browser keybindings dynamically from `chrome.commands`.
+- **External PiP Event Tracking:** Attached `enterpictureinpicture` and `leavepictureinpicture` listeners to the observed `<video>` (cleaned up on video swap) so external PiP toggles stay accurately tracked.
+
+### Changed
+- **CSS Compatibility:** Removed `:has()` usage in the popup for broader compatibility with older Chromium/Opera GX engines.
+- **Force Dark Pages Protection:** Added `colorScheme: 'dark'`, `textTransform: 'none'`, `whiteSpace: 'nowrap'`, and `boxSizing: 'border-box'` to `#udemy-turbo-osd` so Opera GX Force Dark Pages cannot invert it and Udemy CSS cannot distort it.
+- **Widevine / RGX Video Filter Safety:** Removed `will-change: filter !important;` and `transform: translateZ(0) !important;` from `#udemy-turbo-video-filter` to avoid pinned VRAM layers and DRM black-frames/flicker; retained full `<style>` tag removal at neutral defaults so Opera GX RGX / Lucid Mode and hardware overlay decoding stay untouched.
+
+### Fixed
+- **OSD Fullscreen Host:** Checked `document.fullscreenElement || document.webkitFullscreenElement` and fell back to `document.body || document.documentElement` when the fullscreen element is a bare `<video>` tag.
+- **PiP Hardening:** Feature-detected `document.exitPictureInPicture` and `video.requestPictureInPicture`, verified `readyState >= 1` before requesting PiP, added actionable `NotAllowedError` guidance, and returned `pipSupported` and `pipActive` consistently across all `TOGGLE_PIP` responses.
+- **Service Worker Guards:** Added string/empty guard in `isUdemyUrl(rawUrl)` and feature-detected `chrome.action.setBadgeTextColor?.(...)` inside `try/catch` for Chromium < 110 safety.
+
 ## [4.0] - 2026-12-21
 
 ### Added

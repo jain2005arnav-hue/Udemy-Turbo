@@ -2,10 +2,10 @@
   <img src="icons/icon-128.png" width="76" height="76" alt="Udemy Turbo Speed icon" />
 </p>
 
-<h1 align="center">Udemy Turbo Speed v4.0</h1>
+<h1 align="center">Udemy Turbo Speed v4.1</h1>
 
 <p align="center">
-  A lightweight, privacy-first Chrome (Manifest V3) extension for faster, clearer, more accessible Udemy playback — with custom speeds, skip &amp; A–B loop, PiP, caption contrast, video color/contrast filters, and three popup themes.
+  A lightweight, privacy-first Chromium (Manifest V3) extension for faster, clearer, more accessible Udemy playback on Chrome, Brave, Opera, and Opera GX — with custom speeds, skip &amp; A–B loop, PiP, caption contrast, video color/contrast filters, and three popup themes.
 </p>
 
 <p align="center">
@@ -32,7 +32,7 @@ Udemy's built-in player caps speed at `2.0x` and offers limited caption and visu
   - Toggle native Picture-in-Picture on Udemy videos from the popup or via a custom shortcut.
 - **Caption Contrast & Styling**
   - Toggle custom caption styling on or off with live preview.
-  - Choose backdrop presets (`Solid`, `Pill`, `Light`, `Shadow`, `None`), opacity, text color, font (`Sans`, `Readable`, `Mono`, `Serif`), bold weight, font size, and vertical lift offset.
+  - Pick from four caption presets (`Solid`, `Yellow HC`, `Soft Pill`, `Paper`), adjust backdrop mode (`Solid`, `Pill`, `Light`, `Shadow`, `None`), opacity, text color, font (`Sans`, `Readable`, `Mono`, `Serif`), bold weight, font size, and vertical lift offset.
 - **Video Color & Contrast Filters**
   - Adjust brightness, contrast, saturation, sepia, grayscale, and invert (great for dark-slides mode or high-contrast viewing).
   - Filters apply **only** to the `<video>` element so HTML captions and player controls stay crisp and unaffected.
@@ -40,9 +40,20 @@ Udemy's built-in player caps speed at `2.0x` and offers limited caption and visu
 - **Popup Themes**
   - Switch between three popup themes: **Dark**, **Light**, and **High Contrast**.
 
+## Supported Browsers
+
+Requires Chromium **102+** (`minimum_chrome_version: "102"`).
+
+| Browser | Extensions Page | Keyboard Shortcuts Page |
+| --- | --- | --- |
+| **Google Chrome** | `chrome://extensions` | `chrome://extensions/shortcuts` |
+| **Brave** | `brave://extensions` | `brave://extensions/shortcuts` |
+| **Opera** | `opera://extensions` | `opera://extensions/shortcuts` |
+| **Opera GX** | `opera://extensions` | `opera://extensions/shortcuts` |
+
 ## Keyboard Shortcuts
 
-Default shortcuts (customizable at `chrome://extensions/shortcuts`):
+Default shortcuts (customizable at `*/extensions/shortcuts`, e.g. `chrome://extensions/shortcuts`, `brave://extensions/shortcuts`, or `opera://extensions/shortcuts`):
 
 | Command | Default Shortcut | Action |
 | --- | --- | --- |
@@ -79,14 +90,25 @@ udemy-turbo/
 ## Install (Unpacked)
 
 1. Download or clone this repository.
-2. Open Chrome and navigate to `chrome://extensions`.
+2. Open your browser's extensions page (`chrome://extensions`, `brave://extensions`, or `opera://extensions`).
 3. Enable **Developer mode** in the top-right corner.
 4. Click **Load unpacked** and select the `udemy-turbo` folder.
 5. Open any Udemy lecture and click the **Udemy Turbo Speed** toolbar icon.
 
+## Browser Tips & Troubleshooting
+
+- **Brave:**
+  - **Widevine DRM:** Widevine is disabled by default in Brave. If Udemy videos stay black or fail to play, go to `brave://settings/extensions` and enable **Widevine**.
+  - **Filter flicker:** If active video filters flicker on your GPU, toggle hardware/graphics acceleration in Brave settings or reset video filters to default.
+- **Opera & Opera GX:**
+  - **Installation:** Load unpacked via `opera://extensions`, or install from the Chrome Web Store using Opera's *"Install Chrome Extensions"* bridge.
+  - **RGX / Lucid Mode:** Opera's RGX / Lucid Mode shares the CSS `filter` pipeline with this extension's video filters. Keeping video filters at neutral defaults removes the stylesheet completely so RGX stays untouched.
+  - **Video Popout / PiP:** Opera's Video Popout and native PiP windows do not carry over in-page CSS filters applied to the `<video>` element.
+- **Windows `Ctrl+Shift+0`:** Windows can intercept `Ctrl+Shift+0` for keyboard/input-language switching, which may block the **Reset speed** shortcut. Rebind it at `*/extensions/shortcuts` (e.g. `chrome://extensions/shortcuts`, `brave://extensions/shortcuts`, or `opera://extensions/shortcuts`).
+
 ## Documentation & License
 
-- [CHANGELOG.md](CHANGELOG.md) — Release history and v4.0 updates
+- [CHANGELOG.md](CHANGELOG.md) — Release history and v4.1 updates
 - [PRIVACY.md](PRIVACY.md) — Local-only data disclosure
 - [SECURITY.md](SECURITY.md) — Security posture & reporting
 - [LICENSE](LICENSE) — MIT License

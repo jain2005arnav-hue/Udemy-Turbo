@@ -1,300 +1,1107 @@
-const PRESETS_KEY = 'udemy_turbo_presets_v3';
-const CAPTIONS_KEY = 'udemy_turbo_captions_v1';
-const defaultPresets = [1.25, 1.5, 1.75, 2.0, 2.25, 2.5, 3.0];
-const defaultCaptions = {
+'use strict';
+
+/* ==========================================================================
+   Defaults & Presets (Shared Storage Schema with background.js / content.js)
+   ========================================================================== */
+
+const LEGACY_PRESETS_KEY = 'udemy_turbo_presets_v3';
+const LEGACY_CAPTIONS_KEY = 'udemy_turbo_captions_v1';
+
+const DEFAULT_PRESETS = [1.25, 1.5, 1.75, 2.0, 2.25, 2.5, 3.0];
+const DEFAULT_CAPTIONS = {
   size: 22,
   offset: 0,
   color: '#ffffff',
-  bg: 'pill',
+  bg: 'solid',
+  opacity: 92,
+  font: 'sans',
   bold: false
 };
-
-let presets = JSON.parse(localStorage.getItem(PRESETS_KEY)) || defaultPresets;
-let captionOpts = {
-  ...defaultCaptions,
-  ...(JSON.parse(localStorage.getItem(CAPTIONS_KEY)) || {})
+const DEFAULT_VIDEO_FILTER = {
+  brightness: 100,
+  contrast: 100,
+  saturate: 100,
+  sepia: 0,
+  invert: false,
+  grayscale: false
 };
-let currentSpeed = 1.0;
+
+const VALID_THEMES = ['dark', 'light', 'hc'];
+const VALID_TABS = ['speed', 'captions', 'video'];
+const VALID_BGS = ['solid', 'pill', 'light', 'shadow', 'none'];
+const VALID_FONTS = ['sans', 'readable', 'mono', 'serif'];
+
+const THEME_LABELS = {
+  dark: 'Dark',
+  light: 'Light',
+  hc: 'High Contrast'
+};
+
+const CAPTION_PRESETS = {
+  solid: { color: '#ffffff', bg: 'solid', opacity: 92, bold: false },
+  'yellow-hc': { color: '#fde047', bg: 'solid', opacity: 100, bold: true },
+  'soft-pill': { color: '#ffffff', bg: 'pill', opacity: 62, bold: false },
+  paper: { color: '#000000', bg: 'light', opacity: 92, bold: false }
+};
+
+const VIDEO_FILTER_PRESETS = {
+  normal: { brightness: 100, contrast: 100, saturate: 100, sepia: 0, invert: false, grayscale: false },
+  brighter: { brightness: 124, contrast: 106, saturate: 105, sepia: 0, invert: false, grayscale: false },
+  hc: { brightness: 105, contrast: 135, saturate: 112, sepia: 0, invert: false, grayscale: false },
+  warm: { brightness: 86, contrast: 104, saturate: 85, sepia: 42, invert: false, grayscale: false },
+  'dark-slides': { brightness: 94, contrast: 108, saturate: 90, sepia: 0, invert: true, grayscale: false }
+};
+
+const FONT_STACKS = {
+  sans: '-apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif',
+  readable: '"Atkinson Hyperlegible", Verdana, Tahoma, "Segoe UI", sans-serif',
+  mono: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
+  serif: 'Georgia, Cambria, "Times New Roman", serif'
+};
+
+/* ==========================================================================
+   State
+   ========================================================================== */
+
+const state = {
+  presets: [...DEFAULT_PRESETS],
+  speed: null,          // desired default speed in storage (null => 1.0)
+  liveSpeed: 1.0,       // actual video playbackRate when hasVideo === true
+  hasVideo: false,
+  onUdemy: false,
+  pipActive: false,
+  pipSupported: false,
+  loop: { a: null, b: null },
+  theme: 'dark',
+  activeTab: 'speed',
+  captionsEnabled: true,
+  captions: { ...DEFAULT_CAPTIONS },
+  videoFilter: { ...DEFAULT_VIDEO_FILTER }
+};
+
+let vfSaveTimer = null;
+let capSaveTimer = null;
+let statusHideTimer = null;
+
+/* ==========================================================================
+   DOM References
+   ========================================================================== */
+
+const rootEl = document.documentElement;
+const themeCycleBtn = document.getElementById('themeCycleBtn');
+const themeIconDark = document.getElementById('themeIconDark');
+const themeIconLight = document.getElementById('themeIconLight');
+const themeIconHc = document.getElementById('themeIconHc');
+const currentSpeedEl = document.getElementById('currentSpeed');
+
+const tabButtons = Array.from(document.querySelectorAll('[role="tab"]'));
+const tabPanels = Array.from(document.querySelectorAll('[role="tabpanel"]'));
 
 const presetsEl = document.getElementById('presets');
-const speedDisplay = document.getElementById('currentSpeed');
+const addForm = document.getElementById('addForm');
 const speedInput = document.getElementById('speedInput');
-const errorMsg = document.getElementById('errorMsg');
+const loopStatusEl = document.getElementById('loopStatus');
+const loopSetABtn = document.getElementById('loopSetA');
+const loopSetBBtn = document.getElementById('loopSetB');
+const loopClearBtn = document.getElementById('loopClear');
 
+const capEnabledBtn = document.getElementById('capEnabledBtn');
+const capPreviewEl = document.getElementById('capPreview');
+const capPreviewStage = capPreviewEl.parentElement;
+const capPreviewOffHint = document.getElementById('capPreviewOffHint');
 const capSize = document.getElementById('capSize');
 const capSizeVal = document.getElementById('capSizeVal');
 const capOffset = document.getElementById('capOffset');
 const capOffsetVal = document.getElementById('capOffsetVal');
-const capColors = document.getElementById('capColors');
+const capOpacity = document.getElementById('capOpacity');
+const capOpacityVal = document.getElementById('capOpacityVal');
+const capColorButtons = Array.from(document.querySelectorAll('#capColors .swatch'));
 const capBg = document.getElementById('capBg');
+const capFont = document.getElementById('capFont');
 const capBold = document.getElementById('capBold');
 const capResetBtn = document.getElementById('capResetBtn');
+const capPresetButtons = Array.from(document.querySelectorAll('[data-cap-preset]'));
 
-function savePresets() {
-  presets = [...new Set(presets)].sort((a, b) => a - b);
-  localStorage.setItem(PRESETS_KEY, JSON.stringify(presets));
+const pipBtn = document.getElementById('pipBtn');
+const pipStateEl = document.getElementById('pipState');
+const vfBrightness = document.getElementById('vfBrightness');
+const vfBrightnessVal = document.getElementById('vfBrightnessVal');
+const vfContrast = document.getElementById('vfContrast');
+const vfContrastVal = document.getElementById('vfContrastVal');
+const vfSaturate = document.getElementById('vfSaturate');
+const vfSaturateVal = document.getElementById('vfSaturateVal');
+const vfSepia = document.getElementById('vfSepia');
+const vfSepiaVal = document.getElementById('vfSepiaVal');
+const vfInvert = document.getElementById('vfInvert');
+const vfGrayscale = document.getElementById('vfGrayscale');
+const vfReset = document.getElementById('vfReset');
+const vfPresetButtons = Array.from(document.querySelectorAll('[data-vf-preset]'));
+const themePickerButtons = Array.from(document.querySelectorAll('[data-theme-choice]'));
+
+const statusMsg = document.getElementById('statusMsg');
+const errorMsg = document.getElementById('errorMsg');
+
+/* ==========================================================================
+   Utilities & Validation
+   ========================================================================== */
+
+function clamp(num, min, max, fallback) {
+  const n = Number(num);
+  if (!Number.isFinite(n)) return fallback;
+  return Math.min(max, Math.max(min, n));
 }
 
-function saveCaptions() {
-  localStorage.setItem(CAPTIONS_KEY, JSON.stringify(captionOpts));
+function roundSpeed(val) {
+  return Math.round(val * 100) / 100;
 }
 
-// Runs inside the active Udemy tab on click
-function setPageSpeed(targetSpeed) {
-  const getActiveVideos = () => {
-    const lectureVideos = Array.from(document.querySelectorAll('video[id^="lecture-"]'));
-    if (lectureVideos.length > 0) return lectureVideos;
-    return Array.from(document.querySelectorAll('video')).filter((v) => v.readyState > 0 || v.offsetWidth > 0);
+function normalizePresets(list) {
+  if (!Array.isArray(list)) return [...DEFAULT_PRESETS];
+  const cleaned = list
+    .map((v) => roundSpeed(Number(v)))
+    .filter((v) => Number.isFinite(v) && v >= 0.25 && v <= 4.0);
+  return [...new Set(cleaned)].sort((a, b) => a - b);
+}
+
+function normalizeCaptions(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const color = typeof src.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(src.color)
+    ? src.color.toLowerCase()
+    : DEFAULT_CAPTIONS.color;
+  return {
+    size: Math.round(clamp(src.size, 12, 40, DEFAULT_CAPTIONS.size)),
+    offset: Math.round(clamp(src.offset, 0, 160, DEFAULT_CAPTIONS.offset)),
+    color,
+    bg: VALID_BGS.includes(src.bg) ? src.bg : DEFAULT_CAPTIONS.bg,
+    opacity: Math.round(clamp(src.opacity, 0, 100, DEFAULT_CAPTIONS.opacity)),
+    font: VALID_FONTS.includes(src.font) ? src.font : DEFAULT_CAPTIONS.font,
+    bold: Boolean(src.bold)
   };
+}
 
-  const applyToAll = (speed) => {
-    const rate = speed === null ? 1.0 : speed;
-    const videos = getActiveVideos();
-    videos.forEach((v) => {
-      v.playbackRate = rate;
-    });
-    return videos[0] ? videos[0].playbackRate : rate;
+function normalizeVideoFilter(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  return {
+    brightness: Math.round(clamp(src.brightness, 50, 180, DEFAULT_VIDEO_FILTER.brightness)),
+    contrast: Math.round(clamp(src.contrast, 50, 200, DEFAULT_VIDEO_FILTER.contrast)),
+    saturate: Math.round(clamp(src.saturate, 0, 200, DEFAULT_VIDEO_FILTER.saturate)),
+    sepia: Math.round(clamp(src.sepia, 0, 80, DEFAULT_VIDEO_FILTER.sepia)),
+    invert: Boolean(src.invert),
+    grayscale: Boolean(src.grayscale)
   };
+}
 
-  window.__udemyTurboSpeed = targetSpeed;
-
-  if (!window.__udemyTurboInitialized) {
-    window.__udemyTurboInitialized = true;
-    ['loadedmetadata', 'play'].forEach((evt) => {
-      document.addEventListener(
-        evt,
-        (e) => {
-          if (window.__udemyTurboSpeed == null) return;
-          if (e.target && e.target.tagName === 'VIDEO') {
-            e.target.playbackRate = window.__udemyTurboSpeed;
-            setTimeout(() => {
-              if (window.__udemyTurboSpeed != null) {
-                e.target.playbackRate = window.__udemyTurboSpeed;
-              }
-            }, 250);
-          }
-        },
-        true
-      );
-    });
+function isUdemyUrl(rawUrl) {
+  if (!rawUrl || typeof rawUrl !== 'string') return false;
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+    const host = parsed.hostname.toLowerCase();
+    return host === 'udemy.com' || host.endsWith('.udemy.com');
+  } catch {
+    return false;
   }
-
-  const applied = applyToAll(targetSpeed);
-  [80, 250].forEach((delay) => {
-    setTimeout(() => {
-      if (window.__udemyTurboSpeed === targetSpeed) {
-        applyToAll(targetSpeed);
-      }
-    }, delay);
-  });
-
-  return applied;
 }
 
-function getPageSpeed() {
-  const video =
-    document.querySelector('video[id^="lecture-"]') ||
-    Array.from(document.querySelectorAll('video')).find((v) => v.readyState > 0 || v.offsetWidth > 0);
-  const rate = video ? Number(video.playbackRate) : 1.0;
-  return Number.isFinite(rate) && rate >= 0.25 && rate <= 4.0 ? rate : 1.0;
+function formatTime(seconds) {
+  if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds < 0) return '—';
+  const total = Math.floor(seconds);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  const mm = String(m).padStart(2, '0');
+  const ss = String(s).padStart(2, '0');
+  return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
 }
 
-function applyCaptionStyle(opts) {
-  const styleId = 'udemy-turbo-captions';
-  document.getElementById(styleId)?.remove();
-  if (!opts) return;
-
-  const isTransparent = opts.bg === 'shadow' || opts.bg === 'none';
-
-  const bgCss =
-    opts.bg === 'none'
-      ? 'background: transparent !important; background-color: transparent !important; box-shadow: none !important; text-shadow: none !important;'
-      : opts.bg === 'shadow'
-      ? 'background: transparent !important; background-color: transparent !important; box-shadow: none !important; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.95), 0 0 3px rgba(0, 0, 0, 1) !important;'
-      : opts.bg === 'solid'
-      ? 'background: rgba(10, 11, 15, 0.92) !important; text-shadow: none !important;'
-      : 'background: rgba(14, 15, 19, 0.62) !important; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85) !important;';
-
-  const wrapperReset = isTransparent
-    ? `
-      [class*="captions-display--captions-container"],
-      [class*="captions-display--captions-cue-text"],
-      [data-purpose="captions-cue-text"] > * {
-        background: transparent !important;
-        background-color: transparent !important;
-        box-shadow: none !important;
-      }
-    `
-    : '';
-
-  const style = document.createElement('style');
-  style.id = styleId;
-  style.textContent = `
-    ${wrapperReset}
-    [data-purpose="captions-cue-text"],
-    [data-purpose="captions-cue"] {
-      font-size: ${opts.size}px !important;
-      color: ${opts.color} !important;
-      font-weight: ${opts.bold ? 700 : 400} !important;
-      border-radius: 6px !important;
-      padding: ${isTransparent ? '0' : '2px 10px'} !important;
-      ${bgCss}
-    }
-    [data-purpose="captions-cue-text"] {
-      display: inline-block !important;
-      transform: translateY(-${opts.offset}px) !important;
-    }
-  `;
-  document.head.appendChild(style);
+function updateRangeProgress(input) {
+  const min = Number(input.min) || 0;
+  const max = Number(input.max) || 100;
+  const val = Number(input.value);
+  const pct = max > min ? ((val - min) / (max - min)) * 100 : 0;
+  input.style.setProperty('--progress', `${Math.min(100, Math.max(0, pct))}%`);
 }
 
-async function runInUdemyTab(func, args = []) {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (!tab || !tab.id || !tab.url || !tab.url.includes('udemy.com')) {
-    errorMsg.style.display = 'block';
+function showError(text) {
+  errorMsg.textContent = text;
+  errorMsg.hidden = false;
+}
+
+function clearError() {
+  errorMsg.hidden = true;
+}
+
+function showStatus(text, autoHideMs = 0) {
+  if (statusHideTimer) {
+    clearTimeout(statusHideTimer);
+    statusHideTimer = null;
+  }
+  statusMsg.textContent = text;
+  statusMsg.hidden = false;
+  if (autoHideMs > 0) {
+    statusHideTimer = setTimeout(() => {
+      statusMsg.hidden = true;
+      statusHideTimer = null;
+    }, autoHideMs);
+  }
+}
+
+function clearStatus() {
+  if (statusHideTimer) {
+    clearTimeout(statusHideTimer);
+    statusHideTimer = null;
+  }
+  statusMsg.hidden = true;
+}
+
+function safeJsonParse(raw) {
+  if (!raw || typeof raw !== 'string') return null;
+  try {
+    return JSON.parse(raw);
+  } catch {
     return null;
   }
+}
+
+/* ==========================================================================
+   Storage Layer (chrome.storage.local + one-time legacy migration)
+   ========================================================================== */
+
+async function storageGet(keys) {
+  try {
+    return await chrome.storage.local.get(keys);
+  } catch {
+    return {};
+  }
+}
+
+async function storageSet(items) {
+  try {
+    await chrome.storage.local.set(items);
+  } catch {
+    // Ignore storage write errors cleanly
+  }
+}
+
+async function loadAndMigrateStorage() {
+  const keys = [
+    'migratedV3',
+    'presets',
+    'speed',
+    'theme',
+    'activeTab',
+    'captionsEnabled',
+    'captions',
+    'videoFilter'
+  ];
+  const stored = await storageGet(keys);
+
+  // One-time safe migration from legacy v3 localStorage keys (runs even if background.js seeded defaults)
+  if (!stored.migratedV3) {
+    const toPersist = { migratedV3: true };
+
+    try {
+      const legacyPresetsRaw = localStorage.getItem(LEGACY_PRESETS_KEY);
+      if (legacyPresetsRaw !== null) {
+        const parsed = safeJsonParse(legacyPresetsRaw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          stored.presets = normalizePresets(parsed);
+          toPersist.presets = stored.presets;
+        }
+        localStorage.removeItem(LEGACY_PRESETS_KEY);
+      }
+    } catch {
+      // Ignore localStorage access errors
+    }
+
+    try {
+      const legacyCaptionsRaw = localStorage.getItem(LEGACY_CAPTIONS_KEY);
+      if (legacyCaptionsRaw !== null) {
+        const parsed = safeJsonParse(legacyCaptionsRaw);
+        if (parsed && typeof parsed === 'object') {
+          stored.captions = normalizeCaptions(parsed);
+          toPersist.captions = stored.captions;
+        }
+        localStorage.removeItem(LEGACY_CAPTIONS_KEY);
+      }
+    } catch {
+      // Ignore localStorage access errors
+    }
+
+    await storageSet(toPersist);
+  }
+
+  state.presets = Array.isArray(stored.presets)
+    ? normalizePresets(stored.presets)
+    : [...DEFAULT_PRESETS];
+
+  const savedSpeed = Number(stored.speed);
+  state.speed = stored.speed !== null && stored.speed !== undefined && Number.isFinite(savedSpeed) && savedSpeed >= 0.25 && savedSpeed <= 4.0
+    ? roundSpeed(savedSpeed)
+    : null;
+
+  state.theme = VALID_THEMES.includes(stored.theme) ? stored.theme : 'dark';
+  state.activeTab = VALID_TABS.includes(stored.activeTab) ? stored.activeTab : 'speed';
+  state.captionsEnabled = typeof stored.captionsEnabled === 'boolean' ? stored.captionsEnabled : true;
+  state.captions = normalizeCaptions(stored.captions);
+  state.videoFilter = normalizeVideoFilter(stored.videoFilter);
+}
+
+/* ==========================================================================
+   Messaging Layer (content.js)
+   ========================================================================== */
+
+async function sendToUdemyTab(msg) {
+  let tab = null;
+  try {
+    const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+    tab = tabs[0] || null;
+  } catch {
+    state.onUdemy = false;
+    showError('Switch to an active Udemy tab first.');
+    return null;
+  }
+
+  if (!tab || !tab.id || !isUdemyUrl(tab.url)) {
+    state.onUdemy = false;
+    state.hasVideo = false;
+    showError('Switch to an active Udemy tab first.');
+    return null;
+  }
+
+  state.onUdemy = true;
+  clearError();
 
   try {
-    errorMsg.style.display = 'none';
-    const [{ result }] = await chrome.scripting.executeScript({
-      target: { tabId: tab.id },
-      func,
-      args
-    });
-    return result;
+    return await chrome.tabs.sendMessage(tab.id, msg);
   } catch {
-    errorMsg.style.display = 'block';
-    return null;
+    // Fallback: content.js may not be injected into pre-existing tabs yet
+    try {
+      await chrome.scripting.executeScript({
+        target: { tabId: tab.id },
+        files: ['content.js']
+      });
+      return await chrome.tabs.sendMessage(tab.id, msg);
+    } catch {
+      showError('Could not connect to this Udemy tab. Try refreshing the page.');
+      return null;
+    }
   }
 }
 
-async function updateBadge(rate) {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (!tab?.id) return;
-  chrome.action.setBadgeBackgroundColor({ tabId: tab.id, color: '#7c3aed' });
-  chrome.action.setBadgeText({ tabId: tab.id, text: rate === 1.0 ? '' : String(rate) });
-}
+/* ==========================================================================
+   Rendering Functions
+   ========================================================================== */
 
-function render() {
-  speedDisplay.textContent = `${Number(currentSpeed).toFixed(2)}x`;
-  presetsEl.innerHTML = '';
+function renderTheme() {
+  rootEl.dataset.theme = state.theme;
 
-  presets.forEach((speed) => {
-    const chip = document.createElement('div');
-    chip.className = 'chip' + (Math.abs(speed - currentSpeed) < 0.01 ? ' active' : '');
+  themeIconDark.hidden = state.theme !== 'dark';
+  themeIconLight.hidden = state.theme !== 'light';
+  themeIconHc.hidden = state.theme !== 'hc';
 
-    chip.addEventListener('click', async () => {
-      const updated = await runInUdemyTab(setPageSpeed, [speed]);
-      if (updated !== null) {
-        currentSpeed = updated;
-        updateBadge(updated);
-        render();
-      }
-    });
+  const currentIdx = VALID_THEMES.indexOf(state.theme);
+  const nextTheme = VALID_THEMES[(currentIdx + 1) % VALID_THEMES.length];
+  const label = `Theme: ${THEME_LABELS[state.theme]}. Click to switch to ${THEME_LABELS[nextTheme]}`;
+  themeCycleBtn.setAttribute('aria-label', label);
+  themeCycleBtn.title = `Theme: ${THEME_LABELS[state.theme]} (next: ${THEME_LABELS[nextTheme]})`;
 
-    const label = document.createElement('span');
-    label.textContent = `${speed}x`;
-
-    const remove = document.createElement('span');
-    remove.className = 'remove';
-    remove.textContent = '×';
-    remove.title = 'Remove speed';
-    remove.addEventListener('click', (e) => {
-      e.stopPropagation();
-      presets = presets.filter((p) => p !== speed);
-      savePresets();
-      render();
-    });
-
-    chip.append(label, remove);
-    presetsEl.appendChild(chip);
+  themePickerButtons.forEach((btn) => {
+    btn.setAttribute('aria-pressed', String(btn.dataset.themeChoice === state.theme));
   });
 }
 
-function renderCaptionControls() {
-  capSize.value = captionOpts.size;
-  capSizeVal.textContent = `${captionOpts.size}px`;
-  capOffset.value = captionOpts.offset;
-  capOffsetVal.textContent = `${captionOpts.offset}px`;
-  capBg.value = captionOpts.bg;
-  capBold.classList.toggle('active', captionOpts.bold);
+function renderTabs(focusTab = false) {
+  tabButtons.forEach((btn) => {
+    const isSelected = btn.dataset.tab === state.activeTab;
+    btn.setAttribute('aria-selected', String(isSelected));
+    btn.tabIndex = isSelected ? 0 : -1;
+    if (isSelected && focusTab) btn.focus();
+  });
 
-  capColors.querySelectorAll('.swatch').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.color === captionOpts.color);
+  tabPanels.forEach((panel) => {
+    panel.hidden = panel.id !== `panel-${state.activeTab}`;
   });
 }
 
-function pushCaptions() {
-  saveCaptions();
-  renderCaptionControls();
-  runInUdemyTab(applyCaptionStyle, [captionOpts]);
-}
-
-document.getElementById('addForm').addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const val = parseFloat(speedInput.value);
-  if (isNaN(val) || val < 0.25 || val > 4.0) return;
-
-  const rounded = Math.round(val * 100) / 100;
-  presets.push(rounded);
-  savePresets();
-  speedInput.value = '';
-
-  const updated = await runInUdemyTab(setPageSpeed, [rounded]);
-  if (updated !== null) {
-    currentSpeed = updated;
-    updateBadge(updated);
+function renderSpeedHeader() {
+  if (state.hasVideo) {
+    currentSpeedEl.textContent = `${Number(state.liveSpeed).toFixed(2)}x`;
+    currentSpeedEl.classList.remove('is-idle');
+    currentSpeedEl.setAttribute('aria-label', `Current video speed ${Number(state.liveSpeed).toFixed(2)}x`);
+  } else {
+    currentSpeedEl.textContent = 'No video';
+    currentSpeedEl.classList.add('is-idle');
+    const defText = state.speed !== null ? `${state.speed.toFixed(2)}x` : '1.00x';
+    currentSpeedEl.setAttribute('aria-label', `No active video. Default speed ${defText}`);
   }
-  render();
+}
+
+function renderPresets() {
+  const referenceSpeed = state.hasVideo ? state.liveSpeed : (state.speed ?? 1.0);
+  presetsEl.replaceChildren();
+
+  if (state.presets.length === 0) {
+    const empty = document.createElement('span');
+    empty.className = 'empty-note';
+    empty.textContent = 'No saved speeds yet. Add one below.';
+    presetsEl.appendChild(empty);
+    return;
+  }
+
+  state.presets.forEach((speed, idx) => {
+    const isActive = Math.abs(speed - referenceSpeed) < 0.01;
+    const wrap = document.createElement('div');
+    wrap.className = isActive ? 'chip-wrap is-active' : 'chip-wrap';
+
+    const chipBtn = document.createElement('button');
+    chipBtn.type = 'button';
+    chipBtn.className = 'chip-btn';
+    chipBtn.textContent = `${speed}x`;
+    chipBtn.setAttribute('aria-pressed', String(isActive));
+    chipBtn.addEventListener('click', () => handleSetSpeed(speed));
+
+    const removeBtn = document.createElement('button');
+    removeBtn.type = 'button';
+    removeBtn.className = 'chip-remove';
+    removeBtn.textContent = '×';
+    removeBtn.setAttribute('aria-label', `Remove ${speed}x`);
+    removeBtn.title = `Remove ${speed}x`;
+    removeBtn.addEventListener('click', () => handleRemovePreset(speed, idx));
+
+    wrap.append(chipBtn, removeBtn);
+    presetsEl.appendChild(wrap);
+  });
+}
+
+function renderLoop() {
+  const { a, b } = state.loop || { a: null, b: null };
+  const hasA = typeof a === 'number' && Number.isFinite(a);
+  const hasB = typeof b === 'number' && Number.isFinite(b);
+
+  loopSetABtn.setAttribute('aria-pressed', String(hasA));
+  loopSetBBtn.setAttribute('aria-pressed', String(hasB));
+  loopClearBtn.disabled = !hasA && !hasB;
+
+  if (!hasA && !hasB) {
+    loopStatusEl.textContent = 'Off';
+    loopStatusEl.classList.remove('is-active');
+  } else if (hasA && !hasB) {
+    loopStatusEl.textContent = `A ${formatTime(a)} → —`;
+    loopStatusEl.classList.add('is-active');
+  } else {
+    loopStatusEl.textContent = `${formatTime(a)} → ${formatTime(b)}`;
+    loopStatusEl.classList.add('is-active');
+  }
+}
+
+function renderPip() {
+  const canUse = state.hasVideo && state.pipSupported;
+  pipBtn.disabled = !canUse;
+  pipBtn.setAttribute('aria-pressed', String(canUse && state.pipActive));
+
+  if (!state.onUdemy) {
+    pipStateEl.textContent = '';
+    pipBtn.title = 'Switch to an active Udemy tab first';
+  } else if (!state.hasVideo) {
+    pipStateEl.textContent = 'No video';
+    pipBtn.title = 'No active video found on this Udemy tab';
+  } else if (!state.pipSupported) {
+    pipStateEl.textContent = 'Unavailable';
+    pipBtn.title = 'Picture-in-Picture is not supported in this browser or video';
+  } else if (state.pipActive) {
+    pipStateEl.textContent = 'Active';
+    pipBtn.title = 'Exit Picture-in-Picture and return video to the lecture page';
+  } else {
+    pipStateEl.textContent = 'Off';
+    pipBtn.title = 'Pop out the lecture video into a floating window';
+  }
+}
+
+function renderCaptionPreview() {
+  const c = state.captions;
+  const alpha = (clamp(c.opacity, 0, 100, 92) / 100).toFixed(2);
+
+  capPreviewStage.classList.toggle('is-disabled', !state.captionsEnabled);
+  capPreviewOffHint.hidden = state.captionsEnabled;
+
+  // Scale font smoothly for compact preview box
+  const previewSize = Math.round(clamp(c.size * 0.56, 10, 20, 13));
+  const liftPreview = Math.min(20, Math.round(c.offset / 8));
+
+  capPreviewEl.style.fontSize = `${previewSize}px`;
+  capPreviewEl.style.fontFamily = FONT_STACKS[c.font] || FONT_STACKS.sans;
+  capPreviewEl.style.fontWeight = c.bold ? '700' : '400';
+  capPreviewEl.style.color = c.color;
+  capPreviewEl.style.transform = `translateY(-${liftPreview}px)`;
+
+  if (c.bg === 'solid') {
+    const alphaNum = clamp(c.opacity, 0, 100, 92) / 100;
+    capPreviewEl.style.background = `rgba(10, 11, 15, ${alpha})`;
+    capPreviewEl.style.borderRadius = '4px';
+    capPreviewEl.style.padding = '2px 8px';
+    capPreviewEl.style.textShadow = alphaNum < 0.45
+      ? '0 2px 6px rgba(0, 0, 0, 0.95), 0 0 3px rgba(0, 0, 0, 1)'
+      : 'none';
+  } else if (c.bg === 'pill') {
+    capPreviewEl.style.background = `rgba(14, 15, 19, ${alpha})`;
+    capPreviewEl.style.borderRadius = '999px';
+    capPreviewEl.style.padding = '2px 10px';
+    capPreviewEl.style.textShadow = '0 1px 3px rgba(0, 0, 0, 0.85)';
+  } else if (c.bg === 'light') {
+    capPreviewEl.style.background = `rgba(255, 255, 255, ${alpha})`;
+    capPreviewEl.style.borderRadius = '4px';
+    capPreviewEl.style.padding = '2px 8px';
+    capPreviewEl.style.textShadow = 'none';
+  } else if (c.bg === 'shadow') {
+    capPreviewEl.style.background = 'transparent';
+    capPreviewEl.style.borderRadius = '0';
+    capPreviewEl.style.padding = '0';
+    capPreviewEl.style.textShadow = '0 2px 6px rgba(0, 0, 0, 0.95), 0 0 3px rgba(0, 0, 0, 1)';
+  } else {
+    capPreviewEl.style.background = 'transparent';
+    capPreviewEl.style.borderRadius = '0';
+    capPreviewEl.style.padding = '0';
+    capPreviewEl.style.textShadow = 'none';
+  }
+}
+
+function renderCaptions() {
+  const c = state.captions;
+  capEnabledBtn.setAttribute('aria-pressed', String(state.captionsEnabled));
+  capEnabledBtn.textContent = state.captionsEnabled ? 'Enabled' : 'Disabled';
+
+  capSize.value = String(c.size);
+  capSizeVal.textContent = `${c.size}px`;
+  updateRangeProgress(capSize);
+
+  capOffset.value = String(c.offset);
+  capOffsetVal.textContent = `${c.offset}px`;
+  updateRangeProgress(capOffset);
+
+  capOpacity.value = String(c.opacity);
+  capOpacityVal.textContent = `${c.opacity}%`;
+  updateRangeProgress(capOpacity);
+
+  capBg.value = c.bg;
+  capFont.value = c.font;
+  capBold.setAttribute('aria-pressed', String(c.bold));
+
+  capColorButtons.forEach((btn) => {
+    btn.setAttribute('aria-pressed', String(btn.dataset.color === c.color));
+  });
+
+  capPresetButtons.forEach((btn) => {
+    const p = CAPTION_PRESETS[btn.dataset.capPreset];
+    const match = p
+      && c.color === p.color
+      && c.bg === p.bg
+      && c.opacity === p.opacity
+      && c.bold === p.bold;
+    btn.setAttribute('aria-pressed', String(Boolean(match)));
+  });
+
+  renderCaptionPreview();
+}
+
+function renderVideoFilters() {
+  const vf = state.videoFilter;
+
+  vfBrightness.value = String(vf.brightness);
+  vfBrightnessVal.textContent = `${vf.brightness}%`;
+  updateRangeProgress(vfBrightness);
+
+  vfContrast.value = String(vf.contrast);
+  vfContrastVal.textContent = `${vf.contrast}%`;
+  updateRangeProgress(vfContrast);
+
+  vfSaturate.value = String(vf.saturate);
+  vfSaturateVal.textContent = `${vf.saturate}%`;
+  updateRangeProgress(vfSaturate);
+
+  vfSepia.value = String(vf.sepia);
+  vfSepiaVal.textContent = `${vf.sepia}%`;
+  updateRangeProgress(vfSepia);
+
+  vfInvert.setAttribute('aria-pressed', String(vf.invert));
+  vfGrayscale.setAttribute('aria-pressed', String(vf.grayscale));
+
+  vfPresetButtons.forEach((btn) => {
+    const p = VIDEO_FILTER_PRESETS[btn.dataset.vfPreset];
+    const match = p
+      && vf.brightness === p.brightness
+      && vf.contrast === p.contrast
+      && vf.saturate === p.saturate
+      && vf.sepia === p.sepia
+      && vf.invert === p.invert
+      && vf.grayscale === p.grayscale;
+    btn.setAttribute('aria-pressed', String(Boolean(match)));
+  });
+}
+
+function renderAll() {
+  renderTheme();
+  renderTabs(false);
+  renderSpeedHeader();
+  renderPresets();
+  renderLoop();
+  renderPip();
+  renderCaptions();
+  renderVideoFilters();
+}
+
+/* ==========================================================================
+   Action Handlers
+   ========================================================================== */
+
+async function setTheme(nextTheme) {
+  if (!VALID_THEMES.includes(nextTheme)) return;
+  state.theme = nextTheme;
+  renderTheme();
+  await storageSet({ theme: nextTheme });
+}
+
+async function setActiveTab(nextTab, focusTab = false) {
+  if (!VALID_TABS.includes(nextTab)) return;
+  state.activeTab = nextTab;
+  renderTabs(focusTab);
+  await storageSet({ activeTab: nextTab });
+}
+
+async function handleSetSpeed(speed) {
+  const target = speed === null ? 1.0 : roundSpeed(clamp(speed, 0.25, 4.0, 1.0));
+
+  const res = await sendToUdemyTab({
+    type: 'SET_SPEED',
+    speed: target,
+    showOsd: true
+  });
+
+  if (!res || !res.ok) return;
+
+  const returnedSpeed = res.speed == null ? 1.0 : roundSpeed(Number(res.speed));
+  const normalizedReturned = Number.isFinite(returnedSpeed) ? returnedSpeed : 1.0;
+  state.speed = normalizedReturned === 1.0 ? null : normalizedReturned;
+
+  if (res.hasVideo) {
+    state.hasVideo = true;
+    state.liveSpeed = normalizedReturned;
+    clearStatus();
+  } else {
+    state.hasVideo = false;
+    const savedLabel = state.speed === null ? '1.00x' : `${state.speed.toFixed(2)}x`;
+    showStatus(`No active video on this tab — saved ${savedLabel} as default.`);
+  }
+
+  renderSpeedHeader();
+  renderPresets();
+  renderPip();
+}
+
+async function handleStepSpeed(delta) {
+  const res = await sendToUdemyTab({ type: 'STEP_SPEED', delta });
+  if (!res || !res.ok) return;
+
+  const returnedSpeed = res.speed == null ? 1.0 : roundSpeed(Number(res.speed));
+  const normalizedReturned = Number.isFinite(returnedSpeed) ? returnedSpeed : 1.0;
+
+  if (res.hasVideo) {
+    state.hasVideo = true;
+    state.liveSpeed = normalizedReturned;
+    state.speed = normalizedReturned === 1.0 ? null : normalizedReturned;
+    clearStatus();
+  } else {
+    state.hasVideo = false;
+    state.speed = normalizedReturned === 1.0 ? null : normalizedReturned;
+    showStatus(`No active video on this tab — default speed is ${normalizedReturned.toFixed(2)}x.`);
+  }
+
+  renderSpeedHeader();
+  renderPresets();
+  renderPip();
+}
+
+async function handleRemovePreset(speedToRemove, index) {
+  state.presets = state.presets.filter((p) => p !== speedToRemove);
+  await storageSet({ presets: state.presets });
+  renderPresets();
+
+  // Restore focus to neighbor chip button or custom speed input
+  const remainingBtns = Array.from(presetsEl.querySelectorAll('.chip-btn'));
+  if (remainingBtns.length > 0) {
+    const focusIdx = Math.min(index, remainingBtns.length - 1);
+    remainingBtns[focusIdx].focus();
+  } else {
+    speedInput.focus();
+  }
+}
+
+async function handleSeek(seconds) {
+  const res = await sendToUdemyTab({ type: 'SEEK_BY', seconds });
+  if (res && res.ok && !res.hasVideo) {
+    showStatus('No active video on this tab to seek.', 3000);
+  }
+}
+
+async function handleLoopAction(action) {
+  const res = await sendToUdemyTab({ type: 'LOOP_ACTION', action });
+  if (!res) return;
+  if (!res.ok) {
+    showStatus(res.error || 'Could not update A–B loop.', 3000);
+    return;
+  }
+  if (!res.hasVideo) {
+    showStatus('No active video on this tab for A–B loop.', 3000);
+    return;
+  }
+  state.hasVideo = true;
+  state.loop = res.loop && typeof res.loop === 'object'
+    ? { a: res.loop.a ?? null, b: res.loop.b ?? null }
+    : { a: null, b: null };
+  clearStatus();
+  renderLoop();
+}
+
+async function handleTogglePip() {
+  const res = await sendToUdemyTab({ type: 'TOGGLE_PIP' });
+  if (!res) return;
+
+  if (typeof res.hasVideo === 'boolean') {
+    state.hasVideo = res.hasVideo;
+  }
+  if (res.pipSupported !== undefined || res.pipEnabled !== undefined) {
+    state.pipSupported = Boolean(res.pipSupported ?? res.pipEnabled);
+  }
+  if (res.pipActive !== undefined) {
+    state.pipActive = Boolean(res.pipActive);
+  }
+
+  if (!res.ok) {
+    renderPip();
+    showStatus(res.error || 'Could not toggle Picture-in-Picture.', 3500);
+    return;
+  }
+  if (!res.hasVideo) {
+    state.pipActive = false;
+    showStatus('No active video on this tab.', 3000);
+  } else if (res.error) {
+    showStatus(res.error, 3500);
+  }
+  renderPip();
+}
+
+function flushPendingSaves() {
+  const batch = {};
+  if (capSaveTimer) {
+    clearTimeout(capSaveTimer);
+    capSaveTimer = null;
+    batch.captions = state.captions;
+  }
+  if (vfSaveTimer) {
+    clearTimeout(vfSaveTimer);
+    vfSaveTimer = null;
+    batch.videoFilter = state.videoFilter;
+  }
+  if (Object.keys(batch).length > 0) {
+    storageSet(batch);
+  }
+}
+
+function scheduleSaveCaptions(immediate = false) {
+  if (capSaveTimer) {
+    clearTimeout(capSaveTimer);
+    capSaveTimer = null;
+  }
+  if (immediate) {
+    storageSet({ captions: state.captions });
+    return;
+  }
+  capSaveTimer = setTimeout(() => {
+    capSaveTimer = null;
+    storageSet({ captions: state.captions });
+  }, 60);
+}
+
+function scheduleSaveVideoFilter(immediate = false) {
+  if (vfSaveTimer) {
+    clearTimeout(vfSaveTimer);
+    vfSaveTimer = null;
+  }
+  if (immediate) {
+    storageSet({ videoFilter: state.videoFilter });
+    return;
+  }
+  vfSaveTimer = setTimeout(() => {
+    vfSaveTimer = null;
+    storageSet({ videoFilter: state.videoFilter });
+  }, 80);
+}
+
+/* ==========================================================================
+   Event Wiring
+   ========================================================================== */
+
+themeCycleBtn.addEventListener('click', () => {
+  const idx = VALID_THEMES.indexOf(state.theme);
+  const next = VALID_THEMES[(idx + 1) % VALID_THEMES.length];
+  setTheme(next);
 });
 
-document.getElementById('resetBtn').addEventListener('click', async () => {
-  const updated = await runInUdemyTab(setPageSpeed, [null]);
-  if (updated !== null) {
-    currentSpeed = updated;
-    updateBadge(updated);
-    render();
+themePickerButtons.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    setTheme(btn.dataset.themeChoice);
+  });
+});
+
+// WAI-ARIA Tablist mouse & keyboard navigation
+tabButtons.forEach((btn, index) => {
+  btn.addEventListener('click', () => {
+    setActiveTab(btn.dataset.tab, false);
+  });
+
+  btn.addEventListener('keydown', (e) => {
+    let targetIdx = -1;
+    if (e.key === 'ArrowRight') {
+      targetIdx = (index + 1) % tabButtons.length;
+    } else if (e.key === 'ArrowLeft') {
+      targetIdx = (index - 1 + tabButtons.length) % tabButtons.length;
+    } else if (e.key === 'Home') {
+      targetIdx = 0;
+    } else if (e.key === 'End') {
+      targetIdx = tabButtons.length - 1;
+    }
+    if (targetIdx !== -1) {
+      e.preventDefault();
+      setActiveTab(tabButtons[targetIdx].dataset.tab, true);
+    }
+  });
+});
+
+// Speed fine step bar
+document.querySelectorAll('.step-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const delta = Number(btn.dataset.step);
+    if (Number.isFinite(delta)) handleStepSpeed(delta);
+  });
+});
+
+// Add custom speed form
+addForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const val = parseFloat(speedInput.value);
+  if (!Number.isFinite(val) || val < 0.25 || val > 4.0) {
+    showStatus('Enter a speed between 0.25 and 4.0.', 3000);
+    speedInput.focus();
+    return;
   }
+  const rounded = roundSpeed(val);
+  state.presets = normalizePresets([...state.presets, rounded]);
+  await storageSet({ presets: state.presets });
+  speedInput.value = '';
+  await handleSetSpeed(rounded);
+});
+
+// Quick skip buttons
+document.querySelectorAll('[data-seek]').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const seconds = Number(btn.dataset.seek);
+    if (Number.isFinite(seconds)) handleSeek(seconds);
+  });
+});
+
+// A-B Loop buttons
+loopSetABtn.addEventListener('click', () => handleLoopAction('setA'));
+loopSetBBtn.addEventListener('click', () => handleLoopAction('setB'));
+loopClearBtn.addEventListener('click', () => handleLoopAction('clear'));
+
+// Captions controls
+capEnabledBtn.addEventListener('click', async () => {
+  state.captionsEnabled = !state.captionsEnabled;
+  renderCaptions();
+  await storageSet({ captionsEnabled: state.captionsEnabled });
+});
+
+capPresetButtons.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const preset = CAPTION_PRESETS[btn.dataset.capPreset];
+    if (!preset) return;
+    state.captions = normalizeCaptions({ ...state.captions, ...preset });
+    state.captionsEnabled = true;
+    renderCaptions();
+    if (capSaveTimer) {
+      clearTimeout(capSaveTimer);
+      capSaveTimer = null;
+    }
+    storageSet({ captionsEnabled: true, captions: state.captions });
+  });
 });
 
 capSize.addEventListener('input', () => {
-  captionOpts.size = Number(capSize.value);
-  pushCaptions();
+  state.captions.size = Math.round(clamp(capSize.value, 12, 40, DEFAULT_CAPTIONS.size));
+  renderCaptions();
+  scheduleSaveCaptions(false);
 });
+capSize.addEventListener('change', () => scheduleSaveCaptions(true));
 
 capOffset.addEventListener('input', () => {
-  captionOpts.offset = Number(capOffset.value);
-  pushCaptions();
+  state.captions.offset = Math.round(clamp(capOffset.value, 0, 160, DEFAULT_CAPTIONS.offset));
+  renderCaptions();
+  scheduleSaveCaptions(false);
 });
+capOffset.addEventListener('change', () => scheduleSaveCaptions(true));
 
-capColors.querySelectorAll('.swatch').forEach((btn) => {
+capOpacity.addEventListener('input', () => {
+  state.captions.opacity = Math.round(clamp(capOpacity.value, 0, 100, DEFAULT_CAPTIONS.opacity));
+  renderCaptions();
+  scheduleSaveCaptions(false);
+});
+capOpacity.addEventListener('change', () => scheduleSaveCaptions(true));
+
+capColorButtons.forEach((btn) => {
   btn.addEventListener('click', () => {
-    captionOpts.color = btn.dataset.color;
-    pushCaptions();
+    const chosen = btn.dataset.color;
+    state.captions.color = chosen;
+    // Smart UX: avoid black-on-dark invisible captions
+    if (chosen === '#000000' && (state.captions.bg === 'solid' || state.captions.bg === 'pill')) {
+      state.captions.bg = 'light';
+      showStatus('Switched backdrop to Light for contrast.', 2800);
+    }
+    renderCaptions();
+    scheduleSaveCaptions(true);
   });
 });
 
 capBg.addEventListener('change', () => {
-  captionOpts.bg = capBg.value;
-  pushCaptions();
+  if (VALID_BGS.includes(capBg.value)) {
+    state.captions.bg = capBg.value;
+    renderCaptions();
+    scheduleSaveCaptions(true);
+  }
+});
+
+capFont.addEventListener('change', () => {
+  if (VALID_FONTS.includes(capFont.value)) {
+    state.captions.font = capFont.value;
+    renderCaptions();
+    scheduleSaveCaptions(true);
+  }
 });
 
 capBold.addEventListener('click', () => {
-  captionOpts.bold = !captionOpts.bold;
-  pushCaptions();
+  state.captions.bold = !state.captions.bold;
+  renderCaptions();
+  scheduleSaveCaptions(true);
 });
 
 capResetBtn.addEventListener('click', () => {
-  captionOpts = { ...defaultCaptions };
-  saveCaptions();
-  renderCaptionControls();
-  runInUdemyTab(applyCaptionStyle, [null]);
+  state.captions = { ...DEFAULT_CAPTIONS };
+  state.captionsEnabled = true;
+  renderCaptions();
+  if (capSaveTimer) {
+    clearTimeout(capSaveTimer);
+    capSaveTimer = null;
+  }
+  storageSet({ captionsEnabled: true, captions: state.captions });
+  showStatus('Captions reset to defaults.', 2000);
 });
 
-(async () => {
-  renderCaptionControls();
-  const speed = await runInUdemyTab(getPageSpeed);
-  if (speed !== null) currentSpeed = speed;
-  render();
+// Video & UI controls
+pipBtn.addEventListener('click', handleTogglePip);
+
+vfPresetButtons.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    const preset = VIDEO_FILTER_PRESETS[btn.dataset.vfPreset];
+    if (!preset) return;
+    state.videoFilter = normalizeVideoFilter(preset);
+    renderVideoFilters();
+    scheduleSaveVideoFilter(true);
+  });
+});
+
+vfBrightness.addEventListener('input', () => {
+  state.videoFilter.brightness = Math.round(clamp(vfBrightness.value, 50, 180, 100));
+  renderVideoFilters();
+  scheduleSaveVideoFilter(false);
+});
+vfBrightness.addEventListener('change', () => scheduleSaveVideoFilter(true));
+
+vfContrast.addEventListener('input', () => {
+  state.videoFilter.contrast = Math.round(clamp(vfContrast.value, 50, 200, 100));
+  renderVideoFilters();
+  scheduleSaveVideoFilter(false);
+});
+vfContrast.addEventListener('change', () => scheduleSaveVideoFilter(true));
+
+vfSaturate.addEventListener('input', () => {
+  state.videoFilter.saturate = Math.round(clamp(vfSaturate.value, 0, 200, 100));
+  renderVideoFilters();
+  scheduleSaveVideoFilter(false);
+});
+vfSaturate.addEventListener('change', () => scheduleSaveVideoFilter(true));
+
+vfSepia.addEventListener('input', () => {
+  state.videoFilter.sepia = Math.round(clamp(vfSepia.value, 0, 80, 0));
+  renderVideoFilters();
+  scheduleSaveVideoFilter(false);
+});
+vfSepia.addEventListener('change', () => scheduleSaveVideoFilter(true));
+
+vfInvert.addEventListener('click', () => {
+  state.videoFilter.invert = !state.videoFilter.invert;
+  renderVideoFilters();
+  scheduleSaveVideoFilter(true);
+});
+
+vfGrayscale.addEventListener('click', () => {
+  state.videoFilter.grayscale = !state.videoFilter.grayscale;
+  renderVideoFilters();
+  scheduleSaveVideoFilter(true);
+});
+
+vfReset.addEventListener('click', () => {
+  state.videoFilter = { ...DEFAULT_VIDEO_FILTER };
+  renderVideoFilters();
+  scheduleSaveVideoFilter(true);
+  showStatus('Video filters reset to normal.', 2000);
+});
+
+// Flush any pending debounced slider writes when popup closes
+window.addEventListener('pagehide', flushPendingSaves);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') flushPendingSaves();
+});
+
+/* ==========================================================================
+   Initialization
+   ========================================================================== */
+
+(async function init() {
+  await loadAndMigrateStorage();
+  renderAll();
+
+  const res = await sendToUdemyTab({ type: 'GET_STATE' });
+  if (res && res.ok) {
+    state.hasVideo = Boolean(res.hasVideo);
+    if (state.hasVideo) {
+      const live = Number(res.speed);
+      state.liveSpeed = Number.isFinite(live) && live >= 0.25 && live <= 4.0 ? roundSpeed(live) : 1.0;
+      clearStatus();
+    } else {
+      const savedDef = state.speed !== null ? `${state.speed.toFixed(2)}x` : '1.00x';
+      showStatus(`No active video on this tab (default: ${savedDef}).`);
+    }
+    state.pipActive = Boolean(res.pipActive);
+    state.pipSupported = Boolean(res.pipSupported ?? res.pipEnabled);
+    state.loop = res.loop && typeof res.loop === 'object'
+      ? { a: res.loop.a ?? null, b: res.loop.b ?? null }
+      : { a: null, b: null };
+
+    renderSpeedHeader();
+    renderPresets();
+    renderLoop();
+    renderPip();
+  } else {
+    renderSpeedHeader();
+    renderPip();
+  }
 })();

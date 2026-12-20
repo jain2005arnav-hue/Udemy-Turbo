@@ -1,1 +1,4 @@
-Thumbs.db 
+.DS_Store
+Thumbs.db
+*.pem
+*.crx

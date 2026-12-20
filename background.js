@@ -74,3 +74,109 @@ function drawToolbarIcon() {
 
 chrome.runtime.onInstalled.addListener(drawToolbarIcon);
 chrome.runtime.onStartup.addListener(drawToolbarIcon);
+
+chrome.commands.onCommand.addListener(async (command) => {
+  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+  if (!tab || !tab.id || !tab.url || !tab.url.includes('udemy.com')) return;
+
+  const delta =
+    command === 'speed-up' ? 0.25 :
+    command === 'speed-down' ? -0.25 :
+    0; // speed-reset
+
+  try {
+    const [{ result }] = await chrome.scripting.executeScript({
+      target: { tabId: tab.id },
+      args: [delta],
+      func: (step) => {
+        const getActiveVideos = () => {
+          const lectureVideos = Array.from(document.querySelectorAll('video[id^="lecture-"]'));
+          if (lectureVideos.length > 0) return lectureVideos;
+          return Array.from(document.querySelectorAll('video')).filter(
+            (v) => v.readyState > 0 || v.offsetWidth > 0
+          );
+        };
+
+        const videos = getActiveVideos();
+        if (videos.length === 0) return null;
+
+        const baseRate = Number(window.__udemyTurboSpeed ?? videos[0].playbackRate) || 1.0;
+        const nextRate = step === 0
+          ? 1.0
+          : Math.min(4.0, Math.max(0.25, Math.round((baseRate + step) * 100) / 100));
+
+        window.__udemyTurboSpeed = step === 0 ? null : nextRate;
+
+        if (!window.__udemyTurboInitialized) {
+          window.__udemyTurboInitialized = true;
+          ['loadedmetadata', 'play'].forEach((evt) => {
+            document.addEventListener(
+              evt,
+              (e) => {
+                if (window.__udemyTurboSpeed == null) return;
+                if (e.target && e.target.tagName === 'VIDEO') {
+                  e.target.playbackRate = window.__udemyTurboSpeed;
+                  setTimeout(() => {
+                    if (window.__udemyTurboSpeed != null) {
+                      e.target.playbackRate = window.__udemyTurboSpeed;
+                    }
+                  }, 250);
+                }
+              },
+              true
+            );
+          });
+        }
+
+        const apply = () => getActiveVideos().forEach((v) => { v.playbackRate = nextRate; });
+        apply();
+        [80, 250].forEach((delay) => {
+          setTimeout(() => {
+            const expected = step === 0 ? null : nextRate;
+            if (window.__udemyTurboSpeed === expected) apply();
+          }, delay);
+        });
+
+        // Fullscreen-safe OSD toast
+        const id = 'udemy-turbo-osd';
+        document.getElementById(id)?.remove();
+        const osd = document.createElement('div');
+        osd.id = id;
+        osd.textContent = `${nextRate.toFixed(2)}x`;
+        Object.assign(osd.style, {
+          position: 'fixed',
+          top: '20px',
+          right: '24px',
+          zIndex: '2147483647',
+          background: 'rgba(14, 15, 19, 0.92)',
+          color: '#a78bfa',
+          border: '1px solid rgba(167, 139, 250, 0.35)',
+          padding: '6px 14px',
+          borderRadius: '999px',
+          fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+          fontSize: '13.5px',
+          fontWeight: '600',
+          pointerEvents: 'none',
+          boxShadow: '0 4px 16px rgba(0, 0, 0, 0.45)',
+          transition: 'opacity 0.22s ease'
+        });
+
+        (document.fullscreenElement || document.body).appendChild(osd);
+        setTimeout(() => { osd.style.opacity = '0'; }, 600);
+        setTimeout(() => { osd.remove(); }, 880);
+
+        return nextRate;
+      }
+    });
+
+    if (result !== null && result !== undefined) {
+      chrome.action.setBadgeBackgroundColor({ tabId: tab.id, color: '#7c3aed' });
+      chrome.action.setBadgeText({
+        tabId: tab.id,
+        text: result === 1.0 ? '' : String(result)
+      });
+    }
+  } catch {
+    // Ignore tabs where scripting isn't allowed
+  }
+});

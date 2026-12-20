@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Udemy Turbo Speed",
-  "version": "3.0",
-  "description": "On-demand playback speed controller for Udemy.",
+  "version": "3.1",
+  "description": "On-demand playback speed and caption controller for Udemy.",
   "permissions": ["activeTab", "scripting"],
   "host_permissions": ["*://*.udemy.com/*"],
   "background": {
@@ -11,5 +11,25 @@
   "action": {
     "default_title": "Udemy Turbo Speed",
     "default_popup": "popup.html"
+  },
+  "commands": {
+    "speed-down": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+Comma"
+      },
+      "description": "Decrease video speed by 0.25x"
+    },
+    "speed-up": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+Period"
+      },
+      "description": "Increase video speed by 0.25x"
+    },
+    "speed-reset": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+0"
+      },
+      "description": "Reset video speed to 1.00x"
+    }
   }
 }

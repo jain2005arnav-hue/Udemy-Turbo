@@ -1,6 +1,23 @@
-# Udemy Turbo Speed v4.0
+<p align="center">
+  <img src="icons/icon-128.png" width="76" height="76" alt="Udemy Turbo Speed icon" />
+</p>
 
-A lightweight Chrome (Manifest V3) extension for focused, accessible Udemy video playback.
+<h1 align="center">Udemy Turbo Speed v4.0</h1>
+
+<p align="center">
+  A lightweight, privacy-first Chrome (Manifest V3) extension for faster, clearer, more accessible Udemy playback — with custom speeds, skip &amp; A–B loop, PiP, caption contrast, video color/contrast filters, and three popup themes.
+</p>
+
+<p align="center">
+  <strong>Manifest V3</strong> &middot;
+  <strong>Zero Telemetry</strong> &middot;
+  <strong>Udemy-Only Scope</strong> &middot;
+  <a href="LICENSE"><strong>MIT License</strong></a>
+</p>
+
+## About
+
+Udemy's built-in player caps speed at `2.0x` and offers limited caption and visual controls. **Udemy Turbo Speed** gives you precision speed presets up to `4.00x`, keeps your chosen speed across lecture changes, lets you brighten or boost video contrast (or invert bright slides for dark mode), upgrades caption readability, and adds quick study tools like A–B looping and Picture-in-Picture — all stored locally on your device.
 
 ## Features
 
@@ -37,9 +54,27 @@ Default shortcuts (customizable at `chrome://extensions/shortcuts`):
 
 ## Privacy & Permissions
 
-- **Local storage only**: All settings and presets are stored in `chrome.storage.local` on your device. No analytics, tracking, or external network requests.
-- **Udemy-only scope**: Content scripts and host permissions are restricted strictly to `*://*.udemy.com/*`.
-- **Minimal permissions**: `storage` (save preferences), `activeTab` (interact with the active Udemy tab), and `scripting` (fallback injection on already-open tabs after install/update).
+- **Local storage only:** All settings and presets stay in `chrome.storage.local` on your device. No analytics, tracking, or external network requests. See [PRIVACY.md](PRIVACY.md) and [SECURITY.md](SECURITY.md).
+- **Udemy-only scope:** Content scripts and host permissions are restricted strictly to `*://*.udemy.com/*`.
+
+| Permission | Why It's Needed |
+| --- | --- |
+| `storage` | Persist speed presets, theme, caption styles, and video filters locally. |
+| `activeTab` | Interact with the active Udemy lecture tab when using the popup or shortcuts. |
+| `scripting` | Fallback injection into already-open Udemy tabs right after install or update. |
+
+## Project Structure
+
+```text
+udemy-turbo/
+├── manifest.json     # MV3 manifest (permissions, commands, icons, content script)
+├── background.js     # Stateless service worker (shortcuts, defaults, badge sync)
+├── content.js        # Udemy player engine (speed, filters, captions, A–B loop, PiP, OSD)
+├── popup.html        # Accessible 3-tab popup markup
+├── popup.css         # Dark, Light, and High Contrast themes (WCAG AA/AAA)
+├── popup.js          # Popup state, live preview, debounced storage, legacy migration
+└── icons/            # Static PNG icons (16, 32, 48, 128)
+```
 
 ## Install (Unpacked)
 
@@ -48,3 +83,10 @@ Default shortcuts (customizable at `chrome://extensions/shortcuts`):
 3. Enable **Developer mode** in the top-right corner.
 4. Click **Load unpacked** and select the `udemy-turbo` folder.
 5. Open any Udemy lecture and click the **Udemy Turbo Speed** toolbar icon.
+
+## Documentation & License
+
+- [CHANGELOG.md](CHANGELOG.md) — Release history and v4.0 updates
+- [PRIVACY.md](PRIVACY.md) — Local-only data disclosure
+- [SECURITY.md](SECURITY.md) — Security posture & reporting
+- [LICENSE](LICENSE) — MIT License

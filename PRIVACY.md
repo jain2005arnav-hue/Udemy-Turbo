@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Udemy Turbo Speed** respects your privacy.
+**Udemy Turbo Speed** (v6.0) respects your privacy.
 
 - **Data collected:** None (declared via `browser_specific_settings.gecko.data_collection_permissions: { required: ["none"] }` for Firefox/AMO).
 - **Data transmitted:** None. The extension makes zero external network requests.

@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify-and-build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run checks (typecheck, tests, standalone JS syntax)
+        run: pnpm run check
+
+      - name: Build Chromium and Firefox packages
+        run: pnpm run build
+
+      - name: Upload Chromium build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: udemy-turbo-chrome
+          path: dist/chrome
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Upload Firefox build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: udemy-turbo-firefox
+          path: dist/firefox
+          retention-days: 7
+          if-no-files-found: error

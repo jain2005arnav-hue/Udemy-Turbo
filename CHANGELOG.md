@@ -2,6 +2,18 @@
 
 All notable changes to **Udemy Turbo Speed** are documented in this file.
 
+## [6.0] - 2026-12-22
+
+### Added
+- **Vite + React 19 + Tailwind CSS v3.4 + TypeScript Popup:** Migrated the 3-tab popup UI (`Speed`, `Captions`, `Video & UI`) to modular React components (`src/components/*`, `src/App.tsx`), strict TypeScript (`src/types.ts`), shared constants/utilities (`src/lib/*`), and Tailwind CSS v3.4 + PostCSS/Autoprefixer — keeping `minimum_chrome_version: "102"` with zero browser floor regression.
+- **Vitest Unit Tests (`src/__tests__/utils.test.ts`):** Added a Node-env unit test suite covering speed clamping/rounding/normalization, preset sanitization, caption & video filter validation, URL host verification, time & shortcut formatting, slider progress, preset matching, caption preview styles, and theme cycling.
+- **GitHub Actions CI (`.github/workflows/ci.yml`):** Added automated checks (`typecheck`, `test`, `check`, and `build`) on pushes and pull requests to `main`, uploading `dist/chrome` and `dist/firefox` as build artifacts.
+
+### Changed
+- **Programmatic Dual-Target Build (`scripts/build.mjs`):** Upgraded the build orchestrator to invoke Vite programmatically into `dist/chrome/`, copy the built `popup.html` + `assets/` into `dist/firefox/`, copy standalone `background.js`, `content.js`, `LICENSE`, and `icons/*.png` verbatim into both targets, derive `dist/firefox/manifest.json`, and run strict post-build verification (non-empty files, every `src=`/`href=` asset referenced by `popup.html`, zero inline `<script>` bodies, and manifest invariants for both Chromium and Firefox).
+- **Standalone Engine Unchanged:** Kept `background.js` and `content.js` as pure standalone JS for instant cold start, minimal overhead on Udemy pages, and straightforward review.
+- **Documentation & `.gitignore`:** Added `node_modules/` to `.gitignore`; updated `README.md` (v6.0 architecture, Tailwind v3.4 rationale, `pnpm` build/test/check commands, `dist/` install paths, updated project structure, and Firefox AMO source-code review instructions), `PRIVACY.md`, and `SECURITY.md`.
+
 ## [5.0] - 2026-12-22
 
 ### Added

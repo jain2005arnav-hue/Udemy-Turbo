@@ -2,6 +2,7 @@
 Thumbs.db
 *.pem
 *.crx
+node_modules/
 dist/
 web-ext-artifacts/
 *.xpi

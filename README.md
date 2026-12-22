@@ -2,10 +2,10 @@
   <img src="icons/icon-128.png" width="76" height="76" alt="Udemy Turbo Speed icon" />
 </p>
 
-<h1 align="center">Udemy Turbo Speed v5.0</h1>
+<h1 align="center">Udemy Turbo Speed v6.0</h1>
 
 <p align="center">
-  A lightweight, privacy-first Manifest V3 extension for Chromium &amp; Firefox that brings faster, clearer, more accessible Udemy playback — with custom speeds, skip &amp; A–B loop, PiP, caption contrast, video color/contrast filters, and three popup themes.
+  A lightweight, privacy-first Manifest V3 extension for Chromium &amp; Firefox with a modern <strong>Vite + React 19 + Tailwind CSS v3.4 + TypeScript</strong> popup — bringing custom playback speeds, skip &amp; A–B loop, PiP, caption contrast, video color/contrast filters, and three popup themes.
 </p>
 
 <p align="center">
@@ -19,6 +19,12 @@
 
 Udemy's built-in player caps speed at `2.0x` and offers limited caption and visual controls. **Udemy Turbo Speed** gives you precision speed presets up to `4.00x`, keeps your chosen speed across lecture changes, lets you brighten or boost video contrast (or invert bright slides for dark mode), upgrades caption readability, and adds quick study tools like A–B looping and Picture-in-Picture — all stored locally on your device.
 
+## Architecture (v6.0)
+
+- **Popup UI:** Built with **Vite 6 + React 19 + Tailwind CSS v3.4 + TypeScript** and unit-tested with **Vitest**.
+  - **Why Tailwind CSS v3.4?** Tailwind v4 relies on `color-mix()` and `oklch()` (Chrome 111+). Staying on Tailwind v3.4 with PostCSS + Autoprefixer preserves `minimum_chrome_version: "102"` with **zero browser floor regression** while keeping the build fast and predictable.
+- **Engine & Background:** `background.js` and `content.js` remain **pure standalone JavaScript**, copied verbatim into both `dist/chrome/` and `dist/firefox/` for instant cold start, zero React overhead on Udemy pages, and straightforward security review.
+
 ## Features
 
 - **Speed Controls & Fightback**
@@ -26,7 +32,7 @@ Udemy's built-in player caps speed at `2.0x` and offers limited caption and visu
   - Automatically re-applies your chosen playback rate if Udemy resets it on play, metadata load, or lecture change.
   - Fullscreen-safe on-screen display (OSD) pill and toolbar badge showing your active speed.
 - **Skip & A–B Loop**
-  - Quick seek/skip forward and backward directly from the popup.
+  - Quick seek/skip forward and backward directly from the popup (`-30s` to `+30s`).
   - Set loop points **A** and **B** to repeat tricky explanations seamlessly; automatically clears on lecture navigation.
 - **Picture-in-Picture (PiP)**
   - Toggle native Picture-in-Picture on Udemy videos from the popup or via a custom shortcut (falls back cleanly with guidance to use the browser's built-in PiP button where the W3C PiP API is unavailable, such as Firefox/Android).
@@ -38,24 +44,24 @@ Udemy's built-in player caps speed at `2.0x` and offers limited caption and visu
   - Filters apply **only** to the `<video>` element so HTML captions and player controls stay crisp and unaffected.
   - Removing all adjustments removes the stylesheet entirely to preserve hardware video decoding performance.
 - **Popup Themes**
-  - Switch between three popup themes: **Dark**, **Light**, and **High Contrast**.
+  - Switch between three WCAG AA/AAA-verified popup themes: **Dark**, **Light**, and **High Contrast**.
 
 ## Supported Browsers
 
 Requires Chromium **102+** (`minimum_chrome_version: "102"`) or Firefox **140+** (`strict_min_version: "140.0"`, Android **142.0**).
 
-| Browser | Extensions Page | Keyboard Shortcuts Page | Package / Notes |
+| Browser | Extensions Page | Keyboard Shortcuts Page | Build Target |
 | --- | --- | --- | --- |
-| **Google Chrome** | `chrome://extensions` | `chrome://extensions/shortcuts` | Direct (root or `dist/chrome`) |
-| **Microsoft Edge** | `edge://extensions` | `edge://extensions/shortcuts` | Direct (root or `dist/chrome`) |
-| **Brave** | `brave://extensions` | `brave://extensions/shortcuts` | Direct (root or `dist/chrome`) |
-| **Opera** | `opera://extensions` | `opera://extensions/shortcuts` | Direct (root or `dist/chrome`) |
-| **Opera GX** | `opera://extensions` | `opera://extensions/shortcuts` | Direct (root or `dist/chrome`) |
-| **Vivaldi** | `vivaldi://extensions` | `vivaldi://extensions` → Keyboard Shortcuts | Direct (root or `dist/chrome`) |
-| **Arc** | `chrome://extensions` | `chrome://extensions/shortcuts` | Direct (root or `dist/chrome`) |
+| **Google Chrome** | `chrome://extensions` | `chrome://extensions/shortcuts` | `dist/chrome` |
+| **Microsoft Edge** | `edge://extensions` | `edge://extensions/shortcuts` | `dist/chrome` |
+| **Brave** | `brave://extensions` | `brave://extensions/shortcuts` | `dist/chrome` |
+| **Opera** | `opera://extensions` | `opera://extensions/shortcuts` | `dist/chrome` |
+| **Opera GX** | `opera://extensions` | `opera://extensions/shortcuts` | `dist/chrome` |
+| **Vivaldi** | `vivaldi://extensions` | `vivaldi://extensions` → Keyboard Shortcuts | `dist/chrome` |
+| **Arc** | `chrome://extensions` | `chrome://extensions/shortcuts` | `dist/chrome` |
 | **Mozilla Firefox** | `about:debugging#/runtime/this-firefox` | `about:addons` → gear → Manage Extension Shortcuts | `dist/firefox` (140+) |
 | **Firefox Forks** (Zen Browser, LibreWolf, Waterfox, Floorp) | `about:debugging#/runtime/this-firefox` | `about:addons` → gear → Manage Extension Shortcuts | `dist/firefox` |
-| **Ungoogled Chromium** | `chrome://extensions` | `chrome://extensions/shortcuts` | Load unpacked |
+| **Ungoogled Chromium** | `chrome://extensions` | `chrome://extensions/shortcuts` | `dist/chrome` (load unpacked) |
 | **Orion (Kagi)** | Built-in WebExtension manager | Built-in extension settings | CWS/AMO compatibility (best-effort) |
 | **Safari** | Safari Settings → Extensions | N/A | Not directly supported (requires macOS + Xcode `safari-web-extension-converter` + native container app; $99/yr to distribute) |
 
@@ -82,59 +88,86 @@ Default shortcuts (customizable at your browser's extension shortcuts page, e.g.
 | `activeTab` | Interact with the active Udemy lecture tab when using the popup or shortcuts. |
 | `scripting` | Fallback injection into already-open Udemy tabs right after install or update. |
 
-## Build Targets (`dist/chrome` & `dist/firefox`)
+## Build & Verify
 
-Run the zero-dependency Node build script from the repository root (or any directory):
+> **Note:** The repository root contains source code (`src/`, `popup.html`, configs). Always load the built output from **`dist/chrome/`** or **`dist/firefox/`**.
+
+Requires **Node.js `>=20.19.0`** (CI runs Node 22) and **pnpm**.
 
 ```bash
-node scripts/build.mjs
+pnpm install
+pnpm run build
 ```
 
-This generates two clean, ready-to-load/package outputs in `dist/` (gitignored):
+Useful scripts:
 
-- **`dist/chrome/`** — Pure Chromium MV3 build (`manifest.json` copied verbatim with `minimum_chrome_version: "102"` and `background.service_worker`). The **repository root** also remains directly loadable unpacked in Chromium browsers.
-- **`dist/firefox/`** — Derived Firefox MV3 build that strips `minimum_chrome_version`, replaces `background.service_worker` with `background.scripts: ["background.js"]`, and adds `browser_specific_settings.gecko` (`strict_min_version: "140.0"`, `data_collection_permissions: { required: ["none"] }`) plus `browser_specific_settings.gecko_android` (`strict_min_version: "142.0"`).
+| Command | Purpose |
+| --- | --- |
+| `pnpm run build` | Clean `dist/`, compile the Vite popup, copy standalone files, derive `dist/firefox/manifest.json`, and run strict post-build verification on both targets. |
+| `pnpm run typecheck` | Run TypeScript type-checking (`tsc --noEmit`). |
+| `pnpm run test` | Run Vitest unit tests (`src/__tests__/`). |
+| `pnpm run check` | Run `typecheck`, `test`, and `node --check` on `background.js`, `content.js`, and `scripts/build.mjs`. |
 
-## Project Structure
+### Build Targets (`dist/chrome` & `dist/firefox`)
 
-```text
-udemy-turbo/
-├── manifest.json       # Root Chromium MV3 manifest (permissions, commands, icons, content script)
-├── background.js       # Stateless background worker/script (shortcuts, defaults, badge sync)
-├── content.js          # Udemy player engine (speed, filters, captions, A–B loop, PiP, OSD)
-├── popup.html          # Accessible 3-tab popup markup
-├── popup.css           # Dark, Light, and High Contrast themes (WCAG AA/AAA, WebKit & Firefox)
-├── popup.js            # Popup state, live preview, debounced storage, legacy migration
-├── scripts/
-│   └── build.mjs       # Zero-dependency builder for dist/chrome/ and dist/firefox/
-├── icons/              # Static PNG icons (16, 32, 48, 128)
-├── LICENSE             # MIT License (bundled in dist builds)
-├── CHANGELOG.md        # Release history
-├── PRIVACY.md          # Local-only privacy disclosure
-└── SECURITY.md         # Security posture & reporting
-```
+- **`dist/chrome/`** — Pure Chromium MV3 build (`manifest.json` copied verbatim with `minimum_chrome_version: "102"` and `background.service_worker`) plus Vite-compiled `popup.html` and `assets/`.
+- **`dist/firefox/`** — Derived Firefox MV3 build that copies the built popup and standalone scripts, strips `minimum_chrome_version`, replaces `background.service_worker` with `background.scripts: ["background.js"]`, and adds `browser_specific_settings.gecko` (`strict_min_version: "140.0"`, `data_collection_permissions: { required: ["none"] }`) plus `browser_specific_settings.gecko_android` (`strict_min_version: "142.0"`).
 
-> `dist/` is generated locally by `node scripts/build.mjs` and is gitignored.
-
-## Install (Custom / Unpacked)
+## Install (Built / Unpacked)
 
 ### Chromium Browsers (Chrome, Edge, Brave, Opera, Opera GX, Vivaldi, Arc)
 
-1. Download or clone this repository (optionally run `node scripts/build.mjs` to produce `dist/chrome/`).
+1. Run `pnpm install` and `pnpm run build`.
 2. Open your browser's extensions page (`chrome://extensions`, `edge://extensions`, `brave://extensions`, `opera://extensions`, or `vivaldi://extensions`).
 3. Enable **Developer mode**.
-4. Click **Load unpacked** and select the `udemy-turbo` folder (or `udemy-turbo/dist/chrome`).
+4. Click **Load unpacked** and select `udemy-turbo/dist/chrome`.
 5. Open any Udemy lecture and click the **Udemy Turbo Speed** toolbar icon.
 
 ### Mozilla Firefox & Firefox Forks
 
-1. Run `node scripts/build.mjs` to generate `dist/firefox/`.
+1. Run `pnpm install` and `pnpm run build` to generate `dist/firefox/`.
 2. **Temporary install (cleared on browser restart):**
    - Open `about:debugging#/runtime/this-firefox`.
    - Click **Load Temporary Add-on…** and select `dist/firefox/manifest.json`.
 3. **Permanent install:**
    - Install a signed `.xpi` from Firefox Add-ons (AMO), or self-sign an unlisted `.xpi` with `web-ext sign --channel=unlisted` for personal distribution.
    - Alternatively, on **Firefox Developer Edition** or **Firefox Nightly** (or forks that allow it), you can set `xpinstall.signatures.required` to `false` in `about:config` to install unsigned packages.
+
+## Project Structure
+
+```text
+udemy-turbo/
+├── manifest.json             # Root Chromium MV3 manifest (permissions, commands, icons, content script)
+├── background.js             # Standalone MV3 background worker/script (shortcuts, defaults, badge sync)
+├── content.js                # Standalone Udemy player engine (speed, filters, captions, A–B loop, PiP, OSD)
+├── popup.html                # Vite HTML entry for the React popup
+├── src/
+│   ├── main.tsx              # React 19 entry point
+│   ├── App.tsx               # Root popup state, tablist navigation, debounced storage & actions
+│   ├── index.css             # Tailwind v3.4 entry + 3-theme tokens & cross-browser CSS rules
+│   ├── types.ts              # Shared TypeScript types and message contracts
+│   ├── components/           # Header, Banners, RangeRow, SpeedTab, CaptionsTab, VideoTab
+│   ├── lib/                  # constants, pure utils, cross-browser extensionApi wrapper
+│   └── __tests__/
+│       └── utils.test.ts     # Vitest unit tests (Node env)
+├── scripts/
+│   └── build.mjs             # Programmatic Vite build + dual-target packager & strict verifier
+├── icons/                    # Static PNG icons (16, 32, 48, 128)
+├── .github/workflows/ci.yml  # GitHub Actions CI (typecheck, test, check, build, artifacts)
+├── package.json              # Scripts & dependencies (React 19, Vite 6, Tailwind 3.4, TS, Vitest)
+├── pnpm-lock.yaml            # Locked dependency graph for reproducible builds
+├── pnpm-workspace.yaml       # pnpm allowBuilds configuration (esbuild)
+├── vite.config.ts            # Deterministic single-entry MV3 popup Vite config
+├── tsconfig.json             # Strict TypeScript config
+├── tailwind.config.js        # Tailwind CSS v3.4 config
+├── postcss.config.js         # PostCSS + Autoprefixer config
+├── LICENSE                   # MIT License (bundled in dist builds)
+├── CHANGELOG.md              # Release history
+├── PRIVACY.md                # Local-only privacy disclosure
+└── SECURITY.md               # Security posture & reporting
+```
+
+> `node_modules/` and `dist/` are generated locally and are gitignored.
 
 ## Browser Tips & Troubleshooting
 
@@ -161,11 +194,15 @@ udemy-turbo/
 - **Chrome Web Store (CWS):** Zip the contents of `dist/chrome/` (with `manifest.json` at archive root).
 - **Microsoft Edge Add-ons (Partner Center):** Free developer account; accepts the same MV3 zip (`dist/chrome/`). Requires a separate **300×300 px** store logo (1:1 ratio, min 128×128) in Partner Center (not declared in `manifest.json`). Remove Chrome's `key` field on initial submission if present.
 - **Firefox Add-ons (AMO):** Zip the contents of `dist/firefox/` (with `manifest.json` at archive root). Includes `browser_specific_settings.gecko.data_collection_permissions: { required: ["none"] }` required for AMO submissions.
+- **Firefox AMO Source Code Review:** Because the popup is compiled and bundled by Vite/React/TypeScript, select **Yes** when AMO asks if the extension uses minified/compiled code. Upload a clean source archive containing `src/`, `popup.html`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `vite.config.ts`, `tsconfig.json`, `tailwind.config.js`, `postcss.config.js`, `manifest.json`, `scripts/build.mjs`, `background.js`, `content.js`, `icons/`, and `LICENSE` (excluding `node_modules/` and `dist/`), with the exact build command:
+  ```bash
+  pnpm install --frozen-lockfile && pnpm run build
+  ```
 - **Opera Add-ons:** Package the contents of `dist/chrome/` with `manifest.json` at archive root.
 
 ## Documentation & License
 
-- [CHANGELOG.md](CHANGELOG.md) — Release history and v5.0 updates
+- [CHANGELOG.md](CHANGELOG.md) — Release history and v6.0 updates
 - [PRIVACY.md](PRIVACY.md) — Local-only data disclosure
 - [SECURITY.md](SECURITY.md) — Security posture & reporting
 - [LICENSE](LICENSE) — MIT License

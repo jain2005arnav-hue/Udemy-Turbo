@@ -19,6 +19,27 @@
 
 Udemy's built-in player caps speed at `2.0x` and offers limited caption and visual controls. **Udemy Turbo Speed** gives you precision speed presets up to `4.00x`, keeps your chosen speed across lecture changes, lets you brighten or boost video contrast (or invert bright slides for dark mode), upgrades caption readability, and adds quick study tools like A–B looping and Picture-in-Picture — all stored locally on your device.
 
+## Screenshots & Demo
+
+> Screenshots and a short demo GIF are coming soon! Drop your captures into [`docs/screenshots/`](docs/screenshots/) and uncomment the lines below to showcase the popup and themes.
+
+<!--
+### Speed Controls & A–B Loop
+![Speed tab showing presets, skip buttons, and A–B loop controls](docs/screenshots/speed-tab.png)
+
+### Caption Contrast & Live Preview
+![Captions tab with live preview, presets, backdrop, and color swatches](docs/screenshots/captions-tab.png)
+
+### Video Color & Contrast Filters
+![Video filters tab with brightness, contrast, saturation, warmth, and Dark Slides preset](docs/screenshots/video-filters-tab.png)
+
+### Popup Themes (Dark · Light · High Contrast)
+![Side-by-side comparison of Dark, Light, and High Contrast popup themes](docs/screenshots/themes-comparison.png)
+
+### Quick Demo
+![Udemy Turbo Speed in action](docs/screenshots/demo.gif)
+-->
+
 ## Architecture (v6.0)
 
 - **Popup UI:** Built with **Vite 6 + React 19 + Tailwind CSS v3.4 + TypeScript** and unit-tested with **Vitest**.
@@ -88,7 +109,18 @@ Default shortcuts (customizable at your browser's extension shortcuts page, e.g.
 | `activeTab` | Interact with the active Udemy lecture tab when using the popup or shortcuts. |
 | `scripting` | Fallback injection into already-open Udemy tabs right after install or update. |
 
-## Build & Verify
+## Quick Install (Pre-Built ZIP — No Coding Required)
+
+Download the ready-to-load extension from the **[Latest Release](https://github.com/jain2005arnav-hue/Udemy-Turbo/releases/latest)**:
+
+1. **Download ZIP** — Grab `Udemy-Turbo-v*-chrome.zip` (for Chrome, Opera GX, Opera, Edge, Brave, Vivaldi, Arc, Ungoogled Chromium) or `Udemy-Turbo-v*-firefox.zip` (for Firefox & forks) from the latest release.
+2. **Extract** — Unzip it to a permanent folder (so `manifest.json` sits directly inside the extracted folder).
+3. **Open extensions page & enable Developer mode** — Go to `chrome://extensions` (or `edge://extensions`, `brave://extensions`, `opera://extensions`, `vivaldi://extensions`) and toggle **Developer mode** ON.
+4. **Load unpacked** — Click **Load unpacked** and select the extracted folder (then refresh your Udemy lecture tab!).
+
+> **Firefox users:** Open `about:debugging#/runtime/this-firefox`, click **Load Temporary Add-on…**, and select `manifest.json` inside the extracted folder.
+
+## Build & Install from Source (Developers)
 
 > **Note:** The repository root contains source code (`src/`, `popup.html`, configs). Always load the built output from **`dist/chrome/`** or **`dist/firefox/`**.
 
@@ -112,8 +144,6 @@ Useful scripts:
 
 - **`dist/chrome/`** — Pure Chromium MV3 build (`manifest.source.json` copied to `manifest.json` with `minimum_chrome_version: "102"` and `background.service_worker`) plus classic IIFE `popup.html` and `assets/`.
 - **`dist/firefox/`** — Derived Firefox MV3 build that copies the built popup and standalone scripts, strips `minimum_chrome_version`, replaces `background.service_worker` with `background.scripts: ["background.js"]`, and adds `browser_specific_settings.gecko` (`strict_min_version: "140.0"`, `data_collection_permissions: { required: ["none"] }`) plus `browser_specific_settings.gecko_android` (`strict_min_version: "142.0"`).
-
-## Install (Built / Unpacked)
 
 > **Important:** Always load **`dist/chrome`** (Chromium) or **`dist/firefox`** (Firefox) — never the repository root.
 
@@ -155,7 +185,11 @@ udemy-turbo/
 ├── scripts/
 │   └── build.mjs             # Programmatic Vite build + dual-target packager & strict verifier
 ├── icons/                    # Static PNG icons (16, 32, 48, 128)
-├── .github/workflows/ci.yml  # GitHub Actions CI (typecheck, test, check, build, artifacts)
+├── docs/
+│   └── screenshots/          # Ready-to-fill screenshot & demo GIF folder
+├── .github/workflows/
+│   ├── ci.yml                # GitHub Actions CI (typecheck, test, check, build, artifacts)
+│   └── release.yml           # GitHub Actions Release (tag push/dispatch -> Chrome & Firefox ZIPs)
 ├── package.json              # Scripts & dependencies (React 19, Vite 6, Tailwind 3.4, TS, Vitest)
 ├── pnpm-lock.yaml            # Locked dependency graph for reproducible builds
 ├── pnpm-workspace.yaml       # pnpm allowBuilds configuration (esbuild)

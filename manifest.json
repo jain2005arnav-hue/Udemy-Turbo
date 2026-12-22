@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Udemy Turbo Speed",
-  "version": "4.1",
+  "version": "5.0",
   "minimum_chrome_version": "102",
   "homepage_url": "https://github.com/jain2005arnav-hue/Udemy-Turbo",
   "description": "Playback speed, skip, A-B loop, PiP, caption contrast, and video color/contrast controls for Udemy.",

@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Udemy Turbo Speed v4.1 — Popup Stylesheet
+   Udemy Turbo Speed v5.0 — Popup Stylesheet
    3 WCAG AA/AAA Themes: Obsidian Dark, Soft Slate Light, High Contrast
    ========================================================================== */
 
@@ -308,6 +308,13 @@ select {
 .main-panel::-webkit-scrollbar-thumb {
   background: var(--scrollbar-thumb);
   border-radius: 999px;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  .main-panel {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
+  }
 }
 
 .tab-panel {
@@ -769,6 +776,43 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
   box-shadow: 0 0 0 2px var(--focus-outer);
 }
 
+input[type="range"]::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--track-bg);
+  box-shadow: inset 0 0 0 1px var(--border-control);
+  border: none;
+}
+
+input[type="range"]::-moz-range-progress {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--accent);
+  border: 2px solid var(--bg-canvas);
+  box-shadow: 0 0 0 1.5px var(--border-control);
+  transition: transform 0.1s ease;
+}
+
+input[type="range"]:hover::-moz-range-thumb {
+  transform: scale(1.1);
+}
+
+input[type="range"]:focus-visible::-moz-range-thumb {
+  box-shadow: 0 0 0 2px var(--focus-outer);
+}
+
+input[type="range"]::-moz-focus-outer {
+  border: 0;
+}
+
 /* Color Swatches (24x24, gap 8, crisp inset border, checkmark when selected) */
 .swatches {
   grid-column: 2 / 4;
@@ -1019,6 +1063,10 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
   input[type="range"]:hover::-webkit-slider-thumb {
     transform: none !important;
   }
+
+  input[type="range"]:hover::-moz-range-thumb {
+    transform: none !important;
+  }
 }
 
 /* Windows High Contrast / Forced Colors */
@@ -1070,6 +1118,25 @@ input[type="range"]:focus-visible::-webkit-slider-thumb {
   }
 
   input[type="range"]::-webkit-slider-thumb {
+    forced-color-adjust: none;
+    background: Highlight;
+    border: 2px solid Canvas;
+    box-shadow: 0 0 0 1px CanvasText;
+  }
+
+  input[type="range"]::-moz-range-track {
+    forced-color-adjust: none;
+    background: Canvas;
+    border: 1px solid CanvasText;
+    box-shadow: none;
+  }
+
+  input[type="range"]::-moz-range-progress {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+
+  input[type="range"]::-moz-range-thumb {
     forced-color-adjust: none;
     background: Highlight;
     border: 2px solid Canvas;

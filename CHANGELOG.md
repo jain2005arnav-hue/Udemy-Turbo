@@ -2,6 +2,26 @@
 
 All notable changes to **Udemy Turbo Speed** are documented in this file.
 
+## [5.0] - 2026-12-22
+
+### Added
+- **Dual Chromium & Firefox MV3 Build (`scripts/build.mjs`):** Zero-dependency Node ESM build script generating `dist/chrome/` (pure Chromium MV3; repo root remains directly loadable unpacked) and `dist/firefox/` (derived manifest using `background.scripts`, stripping `minimum_chrome_version`).
+- **Firefox Manifest Metadata:** Added `browser_specific_settings.gecko` (`strict_min_version: "140.0"`, `data_collection_permissions: { required: ["none"] }`) and `browser_specific_settings.gecko_android` (`strict_min_version: "142.0"`) to `dist/firefox/manifest.json`.
+- **macOS Shortcut Glyph Display:** Mapped `Command` (`⌘`) and `MacCtrl` (`Ctrl`) in `SHORTCUT_KEY_DISPLAY` for cleaner macOS Firefox shortcut labels.
+- **Expanded Docs & Repo Hygiene:** Updated `README.md` with v5.0 Chromium & Firefox build/install guides, expanded browser matrix (Edge, Vivaldi, Arc, Firefox, Firefox forks, Ungoogled Chromium, Orion, Safari), Edge/Vivaldi/Firefox troubleshooting, and store publishing notes. Updated `PRIVACY.md` and `SECURITY.md`, and added `dist/`, `web-ext-artifacts/`, `*.xpi`, and `*.zip` to `.gitignore`.
+
+### Changed
+- **Cross-Browser WebExtensions API Namespace:** Switched `background.js`, `content.js`, and `popup.js` to `const api = globalThis.browser ?? globalThis.chrome;`.
+- **Firefox Range Sliders & Scrollbars:** Added separate `::-moz-range-track`, `::-moz-range-progress`, `::-moz-range-thumb`, `::-moz-focus-outer`, `prefers-reduced-motion`, and `forced-colors` rules in `popup.css`, and wrapped `scrollbar-width`/`scrollbar-color` inside `@supports not selector(::-webkit-scrollbar)` so Chromium keeps its custom scrollbar styling.
+- **PiP Fallback Copy:** Updated unavailable PiP messaging and popup button tooltip to point users toward their browser's built-in video PiP button (e.g. on Firefox and Android).
+
+### Fixed
+- **Seek Readiness Guard (`SEEK_BY`):** Checked `readyState >= 1` and wrapped `currentTime` assignment in `try/catch` to avoid `InvalidStateError` on unloaded videos.
+- **Detached Video Timer Guard:** Added `target.isConnected` check inside `onMediaEvent`'s delayed speed fightback timeout.
+- **Caption Font Map Sync:** Aligned `FONT_MAP` in `content.js` with `popup.js` (`"Inter"` in `sans`, `Tahoma` in `readable`).
+- **Preset Save UI Refresh (`addForm`):** Called `renderPresets()` immediately after saving presets so newly added presets appear right away even on non-Udemy tabs.
+- **Object Default Cloning:** Shallow-copied object defaults (e.g. `videoFilter`) during `onInstalled` seeding in `background.js` so defaults are not shared by reference.
+
 ## [4.1] - 2026-12-21
 
 ### Added

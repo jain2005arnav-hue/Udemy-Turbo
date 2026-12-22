@@ -2,3 +2,7 @@
 Thumbs.db
 *.pem
 *.crx
+dist/
+web-ext-artifacts/
+*.xpi
+*.zip

@@ -1,5 +1,7 @@
 'use strict';
 
+const api = globalThis.browser ?? globalThis.chrome;
+
 /* ==========================================================================
    Defaults & Presets (Shared Storage Schema with background.js / content.js)
    ========================================================================== */
@@ -277,12 +279,12 @@ function safeJsonParse(raw) {
 }
 
 /* ==========================================================================
-   Storage Layer (chrome.storage.local + one-time legacy migration)
+   Storage Layer (browser/chrome.storage.local + one-time legacy migration)
    ========================================================================== */
 
 async function storageGet(keys) {
   try {
-    return await chrome.storage.local.get(keys);
+    return await api.storage.local.get(keys);
   } catch {
     return {};
   }
@@ -290,7 +292,7 @@ async function storageGet(keys) {
 
 async function storageSet(items) {
   try {
-    await chrome.storage.local.set(items);
+    await api.storage.local.set(items);
   } catch {
     // Ignore storage write errors cleanly
   }
@@ -367,7 +369,7 @@ async function loadAndMigrateStorage() {
 async function sendToUdemyTab(msg) {
   let tab = null;
   try {
-    const tabs = await chrome.tabs.query({ active: true, currentWindow: true });
+    const tabs = await api.tabs.query({ active: true, currentWindow: true });
     tab = tabs[0] || null;
   } catch {
     state.onUdemy = false;
@@ -386,15 +388,15 @@ async function sendToUdemyTab(msg) {
   clearError();
 
   try {
-    return await chrome.tabs.sendMessage(tab.id, msg);
+    return await api.tabs.sendMessage(tab.id, msg);
   } catch {
     // Fallback: content.js may not be injected into pre-existing tabs yet
     try {
-      await chrome.scripting.executeScript({
+      await api.scripting.executeScript({
         target: { tabId: tab.id },
         files: ['content.js']
       });
-      return await chrome.tabs.sendMessage(tab.id, msg);
+      return await api.tabs.sendMessage(tab.id, msg);
     } catch {
       showError('Could not connect to this Udemy tab. Try refreshing the page.');
       return null;
@@ -522,7 +524,7 @@ function renderPip() {
     pipBtn.title = 'No active video found on this Udemy tab';
   } else if (!state.pipSupported) {
     pipStateEl.textContent = 'Unavailable';
-    pipBtn.title = 'Picture-in-Picture is not supported in this browser or video';
+    pipBtn.title = "Picture-in-Picture isn't available via this button — use your browser's built-in video PiP button (e.g. on Firefox)";
   } else if (state.pipActive) {
     pipStateEl.textContent = 'Active';
     pipBtn.title = 'Exit Picture-in-Picture and return video to the lecture page';
@@ -752,7 +754,12 @@ async function handleRemovePreset(speedToRemove, index) {
 
 async function handleSeek(seconds) {
   const res = await sendToUdemyTab({ type: 'SEEK_BY', seconds });
-  if (res && res.ok && !res.hasVideo) {
+  if (!res) return;
+  if (!res.ok) {
+    showStatus(res.error || 'Could not seek video.', 3000);
+    return;
+  }
+  if (!res.hasVideo) {
     showStatus('No active video on this tab to seek.', 3000);
   }
 }
@@ -911,6 +918,7 @@ addForm.addEventListener('submit', async (e) => {
   const rounded = roundSpeed(val);
   state.presets = normalizePresets([...state.presets, rounded]);
   await storageSet({ presets: state.presets });
+  renderPresets();
   speedInput.value = '';
   await handleSetSpeed(rounded);
 });
@@ -1104,7 +1112,9 @@ const SHORTCUT_KEY_DISPLAY = {
   ArrowRight: '→',
   ArrowUp: '↑',
   ArrowDown: '↓',
-  Space: 'Space'
+  Space: 'Space',
+  Command: '⌘',
+  MacCtrl: 'Ctrl'
 };
 
 function formatShortcutParts(shortcut) {
@@ -1172,7 +1182,7 @@ function renderShortcuts(commands) {
   renderAll();
 
   try {
-    const commands = await chrome.commands?.getAll?.();
+    const commands = await api.commands?.getAll?.();
     renderShortcuts(commands);
   } catch {
     renderShortcuts(null);

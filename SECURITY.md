@@ -14,4 +14,4 @@
 
 If you discover a security or privacy issue in this extension, please open a private security advisory on GitHub (via the repository's **Security → Advisories** tab) or contact the repository owner directly rather than posting exploit details publicly.
 
-Include the extension version, browser name/version (Chrome, Brave, Opera, or Opera GX), and clear steps to reproduce.
+Include the extension version, browser name/version (Chrome, Edge, Brave, Opera, Opera GX, Vivaldi, Arc, Firefox, or Firefox forks), and clear steps to reproduce.

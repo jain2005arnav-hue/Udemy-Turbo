@@ -2,6 +2,8 @@
   if (globalThis.__udemyTurboContentLoaded) return;
   globalThis.__udemyTurboContentLoaded = true;
 
+  const api = globalThis.browser ?? globalThis.chrome;
+
   const MIN_SPEED = 0.25;
   const MAX_SPEED = 4.0;
   const CAPTION_STYLE_ID = 'udemy-turbo-captions';
@@ -37,8 +39,8 @@
   };
 
   const FONT_MAP = {
-    sans: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif',
-    readable: '"Atkinson Hyperlegible", Verdana, "Segoe UI", sans-serif',
+    sans: '-apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif',
+    readable: '"Atkinson Hyperlegible", Verdana, Tahoma, "Segoe UI", sans-serif',
     mono: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',
     serif: 'Georgia, Cambria, "Times New Roman", serif',
   };
@@ -137,7 +139,7 @@
 
   async function safeStorageGet(keys) {
     try {
-      return await chrome.storage.local.get(keys);
+      return await api.storage.local.get(keys);
     } catch {
       return {};
     }
@@ -145,7 +147,7 @@
 
   async function safeStorageSet(items) {
     try {
-      await chrome.storage.local.set(items);
+      await api.storage.local.set(items);
     } catch {
       // Extension context may be invalidated after reload
     }
@@ -520,6 +522,7 @@
     setVideoRate(target, desiredSpeed);
     const expected = desiredSpeed;
     setTimeout(() => {
+      if (!target.isConnected) return;
       if (
         desiredSpeed === expected &&
         Math.abs(target.playbackRate - expected) >= 0.001 &&
@@ -532,7 +535,7 @@
 
   async function notifyBadge(speed) {
     try {
-      await chrome.runtime.sendMessage({ type: 'UPDATE_BADGE', speed });
+      await api.runtime.sendMessage({ type: 'UPDATE_BADGE', speed });
     } catch {
       // Background worker may be waking or context invalidated
     }
@@ -614,11 +617,26 @@
         if (!primary) {
           return { ok: true, hasVideo: false };
         }
+        if (primary.readyState < 1) {
+          return {
+            ok: false,
+            hasVideo: true,
+            error: 'Wait for video to load before seeking.',
+          };
+        }
 
         const seconds = Number(message.seconds ?? message.delta) || 0;
         const maxTime = Number.isFinite(primary.duration) ? primary.duration : Infinity;
         const nextTime = Math.min(maxTime, Math.max(0, primary.currentTime + seconds));
-        primary.currentTime = nextTime;
+        try {
+          primary.currentTime = nextTime;
+        } catch {
+          return {
+            ok: false,
+            hasVideo: true,
+            error: 'Wait for video to load before seeking.',
+          };
+        }
         if (seconds !== 0) {
           showOsd(`${seconds > 0 ? '+' : ''}${seconds}s`);
         }
@@ -648,7 +666,8 @@
           };
         }
         if (!pipEnabled || (!document.pictureInPictureElement && !canEnterPip)) {
-          const error = 'Picture-in-Picture is disabled or unavailable in this browser.';
+          const error =
+            'Use the browser’s built-in video PiP button (e.g. Firefox) or enable PiP in browser settings.';
           showOsd('PiP unavailable');
           return {
             ok: false,
@@ -806,7 +825,7 @@
   window.addEventListener('popstate', scheduleSync);
   window.addEventListener('hashchange', scheduleSync);
 
-  chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  api.runtime.onMessage.addListener((message, _sender, sendResponse) => {
     (async () => {
       try {
         const result = await handleMessage(message);
@@ -818,7 +837,7 @@
     return true;
   });
 
-  chrome.storage.onChanged.addListener((changes, area) => {
+  api.storage.onChanged.addListener((changes, area) => {
     if (area !== 'local') return;
 
     if (Object.prototype.hasOwnProperty.call(changes, 'speed')) {

@@ -1,3 +1,5 @@
+const api = globalThis.browser ?? globalThis.chrome;
+
 const DEFAULTS = {
   speed: null,
   theme: 'dark',
@@ -30,14 +32,14 @@ function isUdemyUrl(rawUrl) {
 async function setBadge(tabId, speed) {
   if (typeof tabId !== 'number') return;
   try {
-    await chrome.action.setBadgeBackgroundColor({ tabId, color: BADGE_COLOR });
+    await api.action.setBadgeBackgroundColor({ tabId, color: BADGE_COLOR });
     try {
-      await chrome.action.setBadgeTextColor?.({ tabId, color: '#ffffff' });
+      await api.action.setBadgeTextColor?.({ tabId, color: '#ffffff' });
     } catch {
-      // Unsupported on older Chromium builds (< 110)
+      // Unsupported on older Chromium (< 110) or older Firefox builds
     }
     const text = speed == null || speed === 1 ? '' : String(speed);
-    await chrome.action.setBadgeText({ tabId, text });
+    await api.action.setBadgeText({ tabId, text });
   } catch {
     // Tab may have closed before badge update completed
   }
@@ -45,14 +47,14 @@ async function setBadge(tabId, speed) {
 
 async function sendToTab(tabId, msg) {
   try {
-    return await chrome.tabs.sendMessage(tabId, msg);
+    return await api.tabs.sendMessage(tabId, msg);
   } catch {
     try {
-      await chrome.scripting.executeScript({
+      await api.scripting.executeScript({
         target: { tabId },
         files: ['content.js'],
       });
-      return await chrome.tabs.sendMessage(tabId, msg);
+      return await api.tabs.sendMessage(tabId, msg);
     } catch {
       return null;
     }
@@ -61,7 +63,7 @@ async function sendToTab(tabId, msg) {
 
 async function syncUdemyTabBadges(speed) {
   try {
-    const tabs = await chrome.tabs.query({ url: '*://*.udemy.com/*' });
+    const tabs = await api.tabs.query({ url: '*://*.udemy.com/*' });
     await Promise.all(
       tabs
         .filter((tab) => typeof tab.id === 'number' && isUdemyUrl(tab.url))
@@ -72,27 +74,28 @@ async function syncUdemyTabBadges(speed) {
   }
 }
 
-chrome.runtime.onInstalled.addListener(async () => {
+api.runtime.onInstalled.addListener(async () => {
   try {
     const keys = Object.keys(DEFAULTS);
-    const existing = await chrome.storage.local.get(keys);
+    const existing = await api.storage.local.get(keys);
     const missing = {};
 
     for (const key of keys) {
       if (existing[key] === undefined) {
-        missing[key] = DEFAULTS[key];
+        const value = DEFAULTS[key];
+        missing[key] = typeof value === 'object' && value !== null ? { ...value } : value;
       }
     }
 
     if (Object.keys(missing).length > 0) {
-      await chrome.storage.local.set(missing);
+      await api.storage.local.set(missing);
     }
   } catch {
     // Storage unavailable during install edge case
   }
 });
 
-chrome.commands.onCommand.addListener(async (command) => {
+api.commands.onCommand.addListener(async (command) => {
   let msg = null;
   if (command === 'speed-down') {
     msg = { type: 'STEP_SPEED', delta: -0.25 };
@@ -109,7 +112,7 @@ chrome.commands.onCommand.addListener(async (command) => {
   if (!msg) return;
 
   try {
-    const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+    const [tab] = await api.tabs.query({ active: true, currentWindow: true });
     if (!tab || typeof tab.id !== 'number' || !isUdemyUrl(tab.url)) return;
 
     const response = await sendToTab(tab.id, msg);
@@ -125,7 +128,7 @@ chrome.commands.onCommand.addListener(async (command) => {
   }
 });
 
-chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+api.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!message || message.type !== 'UPDATE_BADGE') return false;
 
   (async () => {
@@ -134,7 +137,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       let tabId = sender?.tab?.id;
 
       if (typeof tabId !== 'number') {
-        const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+        const [tab] = await api.tabs.query({ active: true, currentWindow: true });
         if (tab && typeof tab.id === 'number' && isUdemyUrl(tab.url)) {
           tabId = tab.id;
         }
@@ -153,22 +156,22 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   return true;
 });
 
-chrome.tabs.onActivated.addListener(async ({ tabId }) => {
+api.tabs.onActivated.addListener(async ({ tabId }) => {
   try {
-    const tab = await chrome.tabs.get(tabId);
+    const tab = await api.tabs.get(tabId);
     if (!tab || !isUdemyUrl(tab.url)) {
       await setBadge(tabId, null);
       return;
     }
 
-    const { speed } = await chrome.storage.local.get(['speed']);
+    const { speed } = await api.storage.local.get(['speed']);
     await setBadge(tabId, speed ?? null);
   } catch {
     // Tab may no longer exist
   }
 });
 
-chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
+api.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
   if (!changeInfo.url && changeInfo.status !== 'complete') return;
 
   try {
@@ -177,14 +180,14 @@ chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
       return;
     }
 
-    const { speed } = await chrome.storage.local.get(['speed']);
+    const { speed } = await api.storage.local.get(['speed']);
     await setBadge(tabId, speed ?? null);
   } catch {
     // Tab may have closed during navigation
   }
 });
 
-chrome.storage.onChanged.addListener(async (changes, area) => {
+api.storage.onChanged.addListener(async (changes, area) => {
   if (area !== 'local' || !Object.prototype.hasOwnProperty.call(changes, 'speed')) {
     return;
   }

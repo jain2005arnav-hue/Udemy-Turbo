@@ -2,7 +2,7 @@
   <img src="icons/icon-128.png" width="76" height="76" alt="Udemy Turbo Speed icon" />
 </p>
 
-<h1 align="center">Udemy Turbo Speed v6.0</h1>
+<h1 align="center">Udemy Turbo Speed v6.1</h1>
 
 <p align="center">
   A lightweight, privacy-first Manifest V3 extension for Chromium &amp; Firefox with a modern <strong>Vite + React 19 + Tailwind CSS v3.4 + TypeScript</strong> popup — bringing custom playback speeds, skip &amp; A–B loop, PiP, caption contrast, video color/contrast filters, and three popup themes.
@@ -110,12 +110,14 @@ Useful scripts:
 
 ### Build Targets (`dist/chrome` & `dist/firefox`)
 
-- **`dist/chrome/`** — Pure Chromium MV3 build (`manifest.json` copied verbatim with `minimum_chrome_version: "102"` and `background.service_worker`) plus Vite-compiled `popup.html` and `assets/`.
+- **`dist/chrome/`** — Pure Chromium MV3 build (`manifest.source.json` copied to `manifest.json` with `minimum_chrome_version: "102"` and `background.service_worker`) plus classic IIFE `popup.html` and `assets/`.
 - **`dist/firefox/`** — Derived Firefox MV3 build that copies the built popup and standalone scripts, strips `minimum_chrome_version`, replaces `background.service_worker` with `background.scripts: ["background.js"]`, and adds `browser_specific_settings.gecko` (`strict_min_version: "140.0"`, `data_collection_permissions: { required: ["none"] }`) plus `browser_specific_settings.gecko_android` (`strict_min_version: "142.0"`).
 
 ## Install (Built / Unpacked)
 
-### Chromium Browsers (Chrome, Edge, Brave, Opera, Opera GX, Vivaldi, Arc)
+> **Important:** Always load **`dist/chrome`** (Chromium) or **`dist/firefox`** (Firefox) — never the repository root.
+
+### Chromium Browsers (Chrome, Edge, Brave, Opera, Opera GX, Vivaldi, Arc, Ungoogled Chromium)
 
 1. Run `pnpm install` and `pnpm run build`.
 2. Open your browser's extensions page (`chrome://extensions`, `edge://extensions`, `brave://extensions`, `opera://extensions`, or `vivaldi://extensions`).
@@ -137,7 +139,7 @@ Useful scripts:
 
 ```text
 udemy-turbo/
-├── manifest.json             # Root Chromium MV3 manifest (permissions, commands, icons, content script)
+├── manifest.source.json      # Source Chromium MV3 manifest (compiled into dist/*/manifest.json)
 ├── background.js             # Standalone MV3 background worker/script (shortcuts, defaults, badge sync)
 ├── content.js                # Standalone Udemy player engine (speed, filters, captions, A–B loop, PiP, OSD)
 ├── popup.html                # Vite HTML entry for the React popup
@@ -194,7 +196,7 @@ udemy-turbo/
 - **Chrome Web Store (CWS):** Zip the contents of `dist/chrome/` (with `manifest.json` at archive root).
 - **Microsoft Edge Add-ons (Partner Center):** Free developer account; accepts the same MV3 zip (`dist/chrome/`). Requires a separate **300×300 px** store logo (1:1 ratio, min 128×128) in Partner Center (not declared in `manifest.json`). Remove Chrome's `key` field on initial submission if present.
 - **Firefox Add-ons (AMO):** Zip the contents of `dist/firefox/` (with `manifest.json` at archive root). Includes `browser_specific_settings.gecko.data_collection_permissions: { required: ["none"] }` required for AMO submissions.
-- **Firefox AMO Source Code Review:** Because the popup is compiled and bundled by Vite/React/TypeScript, select **Yes** when AMO asks if the extension uses minified/compiled code. Upload a clean source archive containing `src/`, `popup.html`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `vite.config.ts`, `tsconfig.json`, `tailwind.config.js`, `postcss.config.js`, `manifest.json`, `scripts/build.mjs`, `background.js`, `content.js`, `icons/`, and `LICENSE` (excluding `node_modules/` and `dist/`), with the exact build command:
+- **Firefox AMO Source Code Review:** Because the popup is compiled and bundled by Vite/React/TypeScript, select **Yes** when AMO asks if the extension uses minified/compiled code. Upload a clean source archive containing `src/`, `popup.html`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `vite.config.ts`, `tsconfig.json`, `tailwind.config.js`, `postcss.config.js`, `manifest.source.json`, `scripts/build.mjs`, `background.js`, `content.js`, `icons/`, and `LICENSE` (excluding `node_modules/` and `dist/`), with the exact build command:
   ```bash
   pnpm install --frozen-lockfile && pnpm run build
   ```
@@ -202,7 +204,7 @@ udemy-turbo/
 
 ## Documentation & License
 
-- [CHANGELOG.md](CHANGELOG.md) — Release history and v6.0 updates
+- [CHANGELOG.md](CHANGELOG.md) — Release history and v6.1 updates
 - [PRIVACY.md](PRIVACY.md) — Local-only data disclosure
 - [SECURITY.md](SECURITY.md) — Security posture & reporting
 - [LICENSE](LICENSE) — MIT License

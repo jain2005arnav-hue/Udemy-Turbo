@@ -95,7 +95,7 @@ api.runtime.onInstalled.addListener(async () => {
   }
 });
 
-api.commands.onCommand.addListener(async (command) => {
+api.commands?.onCommand?.addListener(async (command) => {
   let msg = null;
   if (command === 'speed-down') {
     msg = { type: 'STEP_SPEED', delta: -0.25 };
@@ -156,7 +156,7 @@ api.runtime.onMessage.addListener((message, sender, sendResponse) => {
   return true;
 });
 
-api.tabs.onActivated.addListener(async ({ tabId }) => {
+api.tabs?.onActivated?.addListener(async ({ tabId }) => {
   try {
     const tab = await api.tabs.get(tabId);
     if (!tab || !isUdemyUrl(tab.url)) {
@@ -171,7 +171,7 @@ api.tabs.onActivated.addListener(async ({ tabId }) => {
   }
 });
 
-api.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
+api.tabs?.onUpdated?.addListener(async (tabId, changeInfo, tab) => {
   if (!changeInfo.url && changeInfo.status !== 'complete') return;
 
   try {

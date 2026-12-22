@@ -2,6 +2,14 @@
 
 All notable changes to **Udemy Turbo Speed** are documented in this file.
 
+## [6.1] - 2026-12-22
+
+### Fixed
+- **Popup Module MIME Compatibility (Opera GX & All Browsers):** Switched the Vite production popup build to a classic self-contained IIFE bundle (`assets/popup.js` + `assets/popup.css`) loaded via `<script defer src="./assets/popup.js"></script>` with zero `type="module"` or `crossorigin` attributes, eliminating strict module MIME errors across Chrome, Edge, Brave, Opera, Opera GX, Vivaldi, Arc, Firefox, Zen, LibreWolf, Waterfox, Floorp, Ungoogled Chromium, and Orion.
+- **Prevented Accidental Root Unpacked Loading:** Renamed root `manifest.json` to `manifest.source.json` so browsers cannot silently load the uncompiled repository root (`/src/main.tsx`) instead of `dist/chrome/` or `dist/firefox/`.
+- **Firefox for Android & Partial-Shim Guard:** Guarded `api.commands?.onCommand`, `api.tabs?.onActivated`, and `api.tabs?.onUpdated` listeners in `background.js`, added `Array.isArray(tabs)` guard in `src/lib/extensionApi.ts`, and added a `DOMContentLoaded` mount fallback in `src/main.tsx`.
+- **Stricter Build Verifier:** `scripts/build.mjs` now rejects `type="module"`, `crossorigin`, `.tsx` references in built `popup.html`, and unreplaced `process.env` or top-level `import`/`export` in `assets/popup.js`.
+
 ## [6.0] - 2026-12-22
 
 ### Added

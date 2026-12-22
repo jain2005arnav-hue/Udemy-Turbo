@@ -1,26 +1,37 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
-export default defineConfig({
-  base: './',
-  plugins: [react()],
-  build: {
-    outDir: 'dist/chrome',
-    emptyOutDir: false,
-    modulePreload: false,
-    target: ['chrome102', 'firefox140'],
-    cssTarget: ['chrome102', 'firefox140'],
-    sourcemap: false,
-    rollupOptions: {
-      input: {
-        popup: 'popup.html'
+export default defineConfig(({ command }) => {
+  const isBuild = command === 'build';
+
+  return {
+    base: './',
+    plugins: [react()],
+    define: isBuild
+      ? {
+          'process.env.NODE_ENV': JSON.stringify('production'),
+        }
+      : undefined,
+    build: {
+      outDir: 'dist/chrome/assets',
+      emptyOutDir: false,
+      modulePreload: false,
+      target: ['chrome102', 'firefox140'],
+      cssTarget: ['chrome102', 'firefox140'],
+      cssCodeSplit: false,
+      sourcemap: false,
+      lib: {
+        entry: 'src/main.tsx',
+        name: 'UdemyTurboPopup',
+        formats: ['iife'],
+        fileName: () => 'popup.js',
+        cssFileName: 'popup',
       },
-      output: {
-        entryFileNames: 'assets/[name].js',
-        chunkFileNames: 'assets/[name].js',
-        assetFileNames: 'assets/[name].[ext]',
-        inlineDynamicImports: true
-      }
-    }
-  }
+      rollupOptions: {
+        output: {
+          inlineDynamicImports: true,
+        },
+      },
+    },
+  };
 });

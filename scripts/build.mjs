@@ -241,6 +241,25 @@ function verifyTarget(targetDir, targetName, iconFiles) {
   if (/\bon[a-z]+\s*=/i.test(builtPopupHtml)) {
     throw new Error(`[${targetName}] popup.html must not contain inline event handlers`);
   }
+  if (/\btype\s*=\s*["']module["']/i.test(builtPopupHtml)) {
+    throw new Error(`[${targetName}] popup.html must not use type="module" (use classic IIFE bundle)`);
+  }
+  if (/\bcrossorigin\b/i.test(builtPopupHtml)) {
+    throw new Error(`[${targetName}] popup.html must not include crossorigin attributes`);
+  }
+  if (/\.tsx?\b/i.test(builtPopupHtml)) {
+    throw new Error(`[${targetName}] popup.html must not reference TypeScript source files`);
+  }
+  const builtJsPath = path.join(targetDir, 'assets', 'popup.js');
+  if (existsSync(builtJsPath)) {
+    const builtJs = readFileSync(builtJsPath, 'utf8');
+    if (/\bprocess\.env\b/.test(builtJs)) {
+      throw new Error(`[${targetName}] assets/popup.js contains unreplaced process.env reference`);
+    }
+    if (/^\s*(?:import|export)\s/m.test(builtJs)) {
+      throw new Error(`[${targetName}] assets/popup.js must be a classic IIFE bundle without top-level import/export`);
+    }
+  }
   const builtCssPath = path.join(targetDir, 'assets', 'popup.css');
   if (existsSync(builtCssPath)) {
     const builtCss = readFileSync(builtCssPath, 'utf8');
@@ -265,7 +284,7 @@ function verifyTarget(targetDir, targetName, iconFiles) {
 }
 
 async function main() {
-  const rootManifestPath = path.join(ROOT_DIR, 'manifest.json');
+  const rootManifestPath = path.join(ROOT_DIR, 'manifest.source.json');
   assertNonEmptyFile(rootManifestPath);
   if (!existsSync(ICONS_DIR) || !statSync(ICONS_DIR).isDirectory()) {
     throw new Error('Missing icons/ directory');
@@ -289,11 +308,31 @@ async function main() {
   mkdirSync(CHROME_DIR, { recursive: true });
   mkdirSync(FIREFOX_DIR, { recursive: true });
 
-  // 2. Build Vite popup into dist/chrome/ (popup.html + assets/popup.js + assets/popup.css)
+  // 2. Build Vite popup as classic IIFE bundle into dist/chrome/assets/ (popup.js + popup.css)
   await viteBuild({
     root: ROOT_DIR,
     configFile: path.join(ROOT_DIR, 'vite.config.ts'),
   });
+
+  // 2b. Emit classic (non-module, no crossorigin) popup.html immune to strict module MIME checks
+  const builtPopupHtml = [
+    '<!DOCTYPE html>',
+    '<html lang="en" data-theme="dark">',
+    '<head>',
+    '  <meta charset="UTF-8" />',
+    '  <meta name="viewport" content="width=device-width, initial-scale=1.0" />',
+    '  <meta name="color-scheme" content="dark light" />',
+    '  <title>Udemy Turbo Speed</title>',
+    '  <link rel="stylesheet" href="./assets/popup.css" />',
+    '  <script defer src="./assets/popup.js"></script>',
+    '</head>',
+    '<body>',
+    '  <div id="root"></div>',
+    '</body>',
+    '</html>',
+    '',
+  ].join('\n');
+  writeFileSync(path.join(CHROME_DIR, 'popup.html'), builtPopupHtml, 'utf8');
 
   // 3. Copy built popup files into dist/firefox/
   copyPopupOutput(CHROME_DIR, FIREFOX_DIR);

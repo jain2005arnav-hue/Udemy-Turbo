@@ -38,7 +38,7 @@ export function Header({
         </div>
         <div className="title-group">
           <h1 className="title">Udemy Turbo</h1>
-          <span className="subtitle">v6.0</span>
+          <span className="subtitle">v6.1</span>
         </div>
       </div>
 

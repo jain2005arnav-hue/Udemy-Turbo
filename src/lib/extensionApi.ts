@@ -126,7 +126,7 @@ export async function sendToUdemyTab(
 
   try {
     const tabs = await api.tabs.query({ active: true, currentWindow: true });
-    tab = tabs[0] ?? null;
+    tab = Array.isArray(tabs) ? (tabs[0] ?? null) : null;
   } catch {
     return { ok: false, onUdemy: false, error: 'Switch to an active Udemy tab first.' };
   }

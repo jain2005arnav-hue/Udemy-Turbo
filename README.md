@@ -21,24 +21,9 @@ Udemy's built-in player caps speed at `2.0x` and offers limited caption and visu
 
 ## Screenshots & Demo
 
-> Screenshots and a short demo GIF are coming soon! Drop your captures into [`docs/screenshots/`](docs/screenshots/) and uncomment the lines below to showcase the popup and themes.
-
-<!--
-### Speed Controls & A–B Loop
-![Speed tab showing presets, skip buttons, and A–B loop controls](docs/screenshots/speed-tab.png)
-
-### Caption Contrast & Live Preview
-![Captions tab with live preview, presets, backdrop, and color swatches](docs/screenshots/captions-tab.png)
-
-### Video Color & Contrast Filters
-![Video filters tab with brightness, contrast, saturation, warmth, and Dark Slides preset](docs/screenshots/video-filters-tab.png)
-
-### Popup Themes (Dark · Light · High Contrast)
-![Side-by-side comparison of Dark, Light, and High Contrast popup themes](docs/screenshots/themes-comparison.png)
-
-### Quick Demo
-![Udemy Turbo Speed in action](docs/screenshots/demo.gif)
--->
+| Dark Theme (Speed & A–B Loop) | Light Theme (Caption Styling) | High Contrast Theme (Video Filters) |
+| :---: | :---: | :---: |
+| ![Dark theme Speed tab showing 0.25x–4.00x presets, quick skip, A–B loop, and shortcuts](docs/screenshots/popup-speed-dark.png) | ![Light theme Captions tab showing live caption preview, Yellow HC preset, sliders, and color swatches](docs/screenshots/popup-captions-light.png) | ![High Contrast theme Video & UI tab showing PiP, brightness, contrast, saturation, warmth, and invert sliders](docs/screenshots/popup-video-hc.png) |
 
 ## Architecture (v6.0)
 
